@@ -1,0 +1,20 @@
+---
+description: Follow ETHSkills before writing or changing Solidity and before planning onchain work.
+globs: **/*.{sol,md}
+alwaysApply: false
+---
+
+# ETHSkills
+
+Before writing or changing Solidity, or planning a new onchain feature, read
+https://ethskills.com/SKILL.md and then fetch only the phase-specific skills
+that apply (for example `ship`, `security`, `testing`, `standards`).
+
+Do not treat training-data numbers as current. Gas, ETH price, token decimals,
+deployed addresses, and package versions must be verified from live tools or
+official docs (`cast gas-price`, current compiler output, protocol deployment
+lists). Never invent a contract address.
+
+Say "onchain", not "on-chain". Prefer 0–2 custom contracts for an MVP. Put
+ownership, transfers, and commitments onchain; keep the rest offchain. Fail
+closed. Do not commit private keys or API keys.
