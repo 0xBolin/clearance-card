@@ -3,12 +3,16 @@ pragma solidity ^0.8.20;
 
 import { IIdentityVerifier } from "../interfaces/IIdentityVerifier.sol";
 
-interface IENSRegistry {
-    function resolver(bytes32 node) external view returns (address);
-}
+interface IUniversalResolver {
+    function reverse(bytes calldata lookupAddress, uint256 coinType)
+        external
+        view
+        returns (string memory primary, address resolver, address reverseResolver);
 
-interface INameResolver {
-    function name(bytes32 node) external view returns (string memory);
+    function resolve(bytes calldata name, bytes calldata data)
+        external
+        view
+        returns (bytes memory result, address resolver);
 }
 
 interface IAddrResolver {
@@ -16,29 +20,37 @@ interface IAddrResolver {
 }
 
 /// @title EnsIdentityVerifier
-/// @notice Onchain ENS primary-name check against the official registry
-/// `0x00000000000C2E074eC69A0dFb2997BA6C7d2e1e` (same address on mainnet and Sepolia).
-/// A qualifying name must have a reverse record and must forward-resolve back to the
-/// same address. Any missing resolver, empty name, revert, or forward mismatch is
-/// unverified (fail closed). This contract does not use CCIP-Read; names that only
-/// resolve through an offchain gateway will not pass.
+/// @notice Onchain ENS primary-name check through the official upgradeable Universal
+/// Resolver proxy `0xeEeEEEeE14D718C2B47D9923Deab1335E144EeEe` (same address on
+/// mainnet and Sepolia). That is the entrypoint the official ENS App and docs
+/// target for the current (ENSv2) deployment; the v1 registry
+/// `0x00000000000C2E074eC69A0dFb2997BA6C7d2e1e` is Sepolia (Legacy) and is not
+/// what a name registered in the official app is guaranteed to pass.
+///
+/// A qualifying name must have a reverse record and must independently
+/// forward-resolve back to the same address. Missing records, empty results,
+/// reverts (including OffchainLookup / CCIP-Read), and forward mismatches are
+/// unverified (fail closed). This contract cannot complete CCIP-Read HTTP, so
+/// names that only resolve through an offchain gateway will not pass.
 ///
 /// Not deployed on the local Anvil demo, which keeps MockIdentityVerifier on the card.
 contract EnsIdentityVerifier is IIdentityVerifier {
-    /// @dev namehash("addr.reverse")
-    bytes32 private constant ADDR_REVERSE_NODE = 0x91d1777781884d03a6757a803996e38de2a42967fb37eeaca72729271025a9e2;
+    /// @dev SLIP-44 coin type for ETH. Universal Resolver `reverse` already
+    /// checks that the returned primary name forward-resolves to the lookup
+    /// address; `verify` still repeats that forward check itself.
+    uint256 private constant COIN_TYPE_ETH = 60;
 
-    IENSRegistry public immutable registry;
+    address public immutable universalResolver;
 
-    error InvalidRegistry();
+    error InvalidUniversalResolver();
 
-    constructor(address _registry) {
-        if (_registry == address(0)) revert InvalidRegistry();
-        registry = IENSRegistry(_registry);
+    constructor(address _universalResolver) {
+        if (_universalResolver == address(0)) revert InvalidUniversalResolver();
+        universalResolver = _universalResolver;
     }
 
     function verify(address account) external view override returns (bool verified, Kind kind, string memory label) {
-        if (account == address(0)) {
+        if (account == address(0) || universalResolver.code.length == 0) {
             return (false, Kind.None, "");
         }
 
@@ -53,80 +65,101 @@ contract EnsIdentityVerifier is IIdentityVerifier {
     }
 
     function _reverseName(address account) internal view returns (string memory) {
-        bytes32 node = keccak256(abi.encodePacked(ADDR_REVERSE_NODE, _sha3HexAddress(account)));
-        address resolverAddr = _resolverOf(node);
-        if (resolverAddr == address(0) || resolverAddr.code.length == 0) {
-            return "";
-        }
-        (bool ok, bytes memory data) =
-            resolverAddr.staticcall(abi.encodeWithSelector(INameResolver.name.selector, node));
+        (bool ok, bytes memory data) = universalResolver.staticcall(
+            abi.encodeWithSelector(IUniversalResolver.reverse.selector, abi.encodePacked(account), COIN_TYPE_ETH)
+        );
         if (!ok) {
             return "";
         }
-        return _decodeString(data);
+        try this.decodeReverse(data) returns (string memory primary, address, address) {
+            return primary;
+        } catch {
+            return "";
+        }
     }
 
     function _forwardResolvesTo(string memory ensName, address account) internal view returns (bool) {
+        bytes memory dnsName = _dnsEncode(ensName);
         bytes32 node = _namehash(ensName);
-        if (node == bytes32(0)) {
+        if (dnsName.length == 0 || node == bytes32(0)) {
             return false;
         }
-        address resolverAddr = _resolverOf(node);
-        if (resolverAddr == address(0)) {
-            return false;
-        }
-        if (resolverAddr.code.length == 0) {
-            return false;
-        }
-        (bool ok, bytes memory data) =
-            resolverAddr.staticcall(abi.encodeWithSelector(IAddrResolver.addr.selector, node));
+        (bool ok, bytes memory data) = universalResolver.staticcall(
+            abi.encodeWithSelector(
+                IUniversalResolver.resolve.selector, dnsName, abi.encodeWithSelector(IAddrResolver.addr.selector, node)
+            )
+        );
         if (!ok) {
             return false;
         }
-        address resolved = _decodeAddress(data);
-        return resolved == account && resolved != address(0);
+        try this.decodeResolve(data) returns (bytes memory result, address) {
+            try this.decodeAddress(result) returns (address resolved) {
+                return resolved == account && resolved != address(0);
+            } catch {
+                return false;
+            }
+        } catch {
+            return false;
+        }
     }
 
-    function _resolverOf(bytes32 node) internal view returns (address) {
-        (bool ok, bytes memory data) =
-            address(registry).staticcall(abi.encodeWithSelector(IENSRegistry.resolver.selector, node));
-        if (!ok) {
-            return address(0);
-        }
-        return _decodeAddress(data);
+    /// @dev External so `verify` can try/catch a malformed ABI decode and fail closed.
+    function decodeReverse(bytes memory data)
+        external
+        pure
+        returns (string memory primary, address resolver, address reverseResolver)
+    {
+        return abi.decode(data, (string, address, address));
     }
 
-    function _decodeAddress(bytes memory data) internal pure returns (address) {
-        if (data.length < 32) {
-            return address(0);
-        }
+    /// @dev External so `verify` can try/catch a malformed ABI decode and fail closed.
+    function decodeResolve(bytes memory data) external pure returns (bytes memory result, address resolver) {
+        return abi.decode(data, (bytes, address));
+    }
+
+    /// @dev External so `verify` can try/catch a malformed ABI decode and fail closed.
+    function decodeAddress(bytes memory data) external pure returns (address) {
         return abi.decode(data, (address));
     }
 
-    function _decodeString(bytes memory data) internal pure returns (string memory) {
-        if (data.length < 64) {
+    /// @dev DNS wire-format encoding of a dotted ENS name, with a trailing 0x00.
+    /// Rejects empty labels, labels longer than 63 bytes, and uppercase letters
+    /// (ENS names from the Universal Resolver are already normalized).
+    function _dnsEncode(string memory name) internal pure returns (bytes memory) {
+        bytes memory raw = bytes(name);
+        uint256 length = raw.length;
+        if (length == 0 || raw[0] == "." || raw[length - 1] == ".") {
             return "";
         }
-        return abi.decode(data, (string));
-    }
 
-    /// @dev Official ENS ReverseRegistrar algorithm: keccak256 of the 40-char lowercase hex address.
-    function _sha3HexAddress(address addr) internal pure returns (bytes32 ret) {
-        // Same digest as ENS ReverseRegistrar, written at the free-memory pointer so
-        // we do not clobber Solidity's scratch space or free-memory pointer at 0x40.
-        assembly {
-            let lookup := 0x3031323334353637383961626364656600000000000000000000000000000000
-            let ptr := mload(0x40)
-            for { let i := 40 } gt(i, 0) { } {
-                i := sub(i, 1)
-                mstore8(add(ptr, i), byte(and(addr, 0xf), lookup))
-                addr := div(addr, 0x10)
-                i := sub(i, 1)
-                mstore8(add(ptr, i), byte(and(addr, 0xf), lookup))
-                addr := div(addr, 0x10)
+        bytes memory out = new bytes(length + 2);
+        uint256 outIndex;
+        uint256 labelStart;
+        for (uint256 i; i <= length; ++i) {
+            if (i == length || raw[i] == ".") {
+                uint256 labelLen = i - labelStart;
+                if (labelLen == 0 || labelLen > 63) {
+                    return "";
+                }
+                out[outIndex] = bytes1(uint8(labelLen));
+                unchecked {
+                    ++outIndex;
+                }
+                for (uint256 j; j < labelLen; ++j) {
+                    bytes1 char = raw[labelStart + j];
+                    uint8 code = uint8(char);
+                    if (code >= 0x41 && code <= 0x5A) {
+                        return "";
+                    }
+                    out[outIndex] = char;
+                    unchecked {
+                        ++outIndex;
+                    }
+                }
+                labelStart = i + 1;
             }
-            ret := keccak256(ptr, 40)
         }
+        return out;
     }
 
     function _namehash(string memory name) internal pure returns (bytes32) {

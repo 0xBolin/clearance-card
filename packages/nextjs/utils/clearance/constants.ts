@@ -21,8 +21,8 @@ export const Lane = {
 export const DEMO_ENS_LABEL = "alice.eth";
 export const DEMO_AGENT_LABEL = "alice.ai";
 
-/** Official ENS registry on Ethereum mainnet and Sepolia. */
-export const ENS_REGISTRY = "0x00000000000C2E074eC69A0dFb2997BA6C7d2e1e" as const;
+/** Canonical upgradeable ENS Universal Resolver proxy (same address on mainnet and Sepolia). */
+export const ENS_UNIVERSAL_RESOLVER = "0xeEeEEEeE14D718C2B47D9923Deab1335E144EeEe" as const;
 
 /** SPACE ID soulbound Agent ID NFT on BNB Chain. Confirm with `cast code` before funded use. */
 export const SPACE_ID_AGENT_NFT = "0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F" as const;

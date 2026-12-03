@@ -55,7 +55,7 @@ Optional: [http://localhost:3000/debug](http://localhost:3000/debug) calls every
 yarn test
 ```
 
-This runs Foundry unit tests, cap-boundary fuzz tests, a handler-driven invariant (`address(card).balance` equals the sum of card balances), and live-RPC fork tests: mainnet ENS (`vitalik.eth`) and the SPACE ID Agent ID contract on BNB Chain. Fork tests use public RPCs and fall back to the chain head if a pinned block is no longer served.
+This runs Foundry unit tests, cap-boundary fuzz tests, a handler-driven invariant (`address(card).balance` equals the sum of card balances), and live-RPC fork tests: mainnet ENS (`vitalik.eth`) and Sepolia ENSv2 (`picartotest.eth`) through the official Universal Resolver, plus the SPACE ID Agent ID contract on BNB Chain. Fork tests use public RPCs and fall back to the chain head if a pinned block is no longer served.
 
 ## Contracts
 
@@ -63,7 +63,7 @@ This runs Foundry unit tests, cap-boundary fuzz tests, a handler-driven invarian
 | --- | --- |
 | `IIdentityVerifier` | Pluggable `verify(address) → (verified, kind, label)`. Fail closed. |
 | `MockIdentityVerifier` | Local Anvil demo only: an account starts unverified; `setOwnIdentity` presents a mock ENS or Agent ID. Still what `yarn deploy` (localhost) wires into the card. |
-| `EnsIdentityVerifier` | Trustless onchain ENS check against the official registry `0x00000000000C2E074eC69A0dFb2997BA6C7d2e1e` (mainnet and Sepolia). Requires a reverse record whose name forward-resolves back to the same address. Missing records, reverts, and mismatches are unverified. Not deployed on Anvil. |
+| `EnsIdentityVerifier` | Trustless onchain ENS check through the official upgradeable Universal Resolver proxy `0xeEeEEEeE14D718C2B47D9923Deab1335E144EeEe` (same address on mainnet and Sepolia; the entrypoint the official ENS App uses for the current ENSv2 deployment). Requires a reverse record whose name independently forward-resolves back to the same address. Missing records, reverts (including OffchainLookup / CCIP-Read), and mismatches are unverified. A contract cannot complete CCIP-Read HTTP, so offchain-only names will not pass. Not deployed on Anvil. |
 | `SpaceIdAgentVerifier` | Trustless on BNB Chain only: reads SPACE ID’s soulbound Agent ID NFT `0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F` (`balanceOf` / `handleOf`). Deploy this only on BNB Chain or a BSC fork — a Sepolia card cannot `eth_call` it. |
 | `AgentIdAttester` | Sepolia-side attestation that an address has an Agent ID handle. This is **not** a bridge and **not** a trustless BNB Chain read. Only the attester (the card issuer after a Sepolia deploy) can write or revoke a record. |
 | `CompositeIdentityVerifier` | ORs the ENS verifier and the Agent ID attester for Sepolia issuance. One failing branch does not pass the other. |
@@ -108,7 +108,7 @@ On Sepolia, issuance is gated by `CompositeIdentityVerifier`:
 
 | Check | What it is | Trust |
 | --- | --- | --- |
-| ENS primary name | `EnsIdentityVerifier` reads the official registry `0x00000000000C2E074eC69A0dFb2997BA6C7d2e1e` on Sepolia. The name must reverse-resolve and forward-resolve to the same address. | Trustless onchain. Fail closed. Offchain / CCIP-Read-only names will not pass. |
+| ENS primary name | `EnsIdentityVerifier` reads the official Universal Resolver `0xeEeEEEeE14D718C2B47D9923Deab1335E144EeEe` on Sepolia. The name must reverse-resolve and forward-resolve to the same address. | Trustless onchain. Fail closed. Offchain / CCIP-Read-only names will not pass. |
 | SPACE ID Agent ID (UI) | The app does a browser `eth_call` to `0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F` on BNB Chain (`balanceOf` / `handleOf`) and shows the handle for the **connected** wallet. | Live read only. The Sepolia card cannot see this. It is not a fake onchain registration. |
 | Agent ID (issuance) | `AgentIdAttester` on Sepolia, written by the issuer. | Attestation, not a bridge. Labelled as such in the UI and here. |
 
@@ -127,7 +127,7 @@ Neither of the project wallets is registered for you in this repo. To get a name
 3. Register a name. The registration fee is MockUSDC (test token, freely mintable — see the [ENS app-developer docs](https://docs.ens.domains/ensv2/tutorial-app-developers/)).
 4. Set that name as the wallet’s **primary name** so a reverse record exists and the name forward-resolves to the same address.
 
-The Sepolia ENS App currently talks to the ENSv2 deployment; reverse records still sit on v1 infrastructure (ReverseMirror). This project’s verifier reads the official v1 registry address above and requires a matching forward resolution.
+The official Sepolia ENS App registers names on the current ENSv2 deployment and resolves through the Universal Resolver proxy above. This project’s verifier uses that same proxy and requires a matching forward resolution. It does not rely on the legacy v1 registry (`0x00000000000C2E074eC69A0dFb2997BA6C7d2e1e`), which is listed as Sepolia (Legacy) and is no longer what the official app uses.
 
 ### Deploy to Sepolia
 
@@ -139,7 +139,7 @@ yarn deploy --file DeploySepolia.s.sol --network sepolia --keystore clearance-ca
 
 That script deploys `EnsIdentityVerifier`, `AgentIdAttester` (attester = deployer), `CompositeIdentityVerifier`, and `ClearanceCard`. Localhost deploys stay on the mock verifier.
 
-The project deployer’s current Sepolia balance is **zero**, so this pass stopped before broadcasting. Fund `0x63E4a3d0a711Ac7bd06F3c652a545BC3923e23B8` from the [Google Cloud Sepolia faucet](https://cloud.google.com/application/web3/faucet/ethereum/sepolia) (or another public faucet), then rerun the command above.
+The project deployer is `0x63E4a3d0a711Ac7bd06F3c652a545BC3923e23B8`. Fund it from the [Google Cloud Sepolia faucet](https://cloud.google.com/application/web3/faucet/ethereum/sepolia) (or another public faucet) before running the command above if the balance is zero.
 
 Public frontend RPCs (no API key) can be set in `packages/nextjs/.env.local` — see `.env.example`. `packages/foundry/.env` is gitignored.
 

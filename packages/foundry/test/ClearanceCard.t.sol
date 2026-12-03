@@ -254,7 +254,7 @@ contract ClearanceCardTest is Test {
     }
 
     function test_ens_placeholder_is_fail_closed() public {
-        EnsIdentityVerifier ens = new EnsIdentityVerifier(address(0x00000000000C2E074eC69A0dFb2997BA6C7d2e1e));
+        EnsIdentityVerifier ens = new EnsIdentityVerifier(address(0xeEeEEEeE14D718C2B47D9923Deab1335E144EeEe));
         (bool verified,,) = ens.verify(holder);
         assertFalse(verified);
     }

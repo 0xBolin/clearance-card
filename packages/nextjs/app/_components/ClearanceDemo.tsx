@@ -16,6 +16,7 @@ import { useSpaceIdAgentId } from "~~/hooks/useSpaceIdAgentId";
 import {
   DEMO_AGENT_LABEL,
   DEMO_ENS_LABEL,
+  ENS_UNIVERSAL_RESOLVER,
   IdentityKind,
   MERCHANT_ADDRESS,
   SPACE_ID_AGENT_NFT,
@@ -472,8 +473,10 @@ export const ClearanceDemo = () => {
             <p>
               Accounts start unverified (fail closed). On Anvil, a mock verifier lets you present an ENS name or a{" "}
               <code>.ai</code> Agent ID so the five-step walkthrough stays self-contained. On Sepolia, the card contract
-              reads ENS from the official registry <code>0x00000000000C2E074eC69A0dFb2997BA6C7d2e1e</code> (reverse
-              record plus a matching forward resolution). It cannot <code>eth_call</code> BNB Chain.
+              reads ENS through the official Universal Resolver{" "}
+              <code className="break-all">{ENS_UNIVERSAL_RESOLVER}</code> (reverse record plus a matching forward
+              resolution — the same upgradeable proxy the official ENS App uses). It cannot <code>eth_call</code> BNB
+              Chain.
             </p>
             {connectedAddress && (
               <div className="bg-base-200 rounded-lg p-4 text-sm space-y-2">
@@ -499,7 +502,7 @@ export const ClearanceDemo = () => {
                     <strong>RPC / Universal Resolver ENS</strong> (informational, may use the connected chain&apos;s
                     RPC):{" "}
                     {rpcEnsLoading ? "Looking up…" : rpcEnsName ? String(rpcEnsName) : "No primary name returned."}{" "}
-                    Issuance uses the onchain registry verifier, not this RPC lookup alone.
+                    Issuance uses the onchain Universal Resolver verifier, not this RPC lookup alone.
                   </div>
                 )}
                 <div>
@@ -547,9 +550,9 @@ export const ClearanceDemo = () => {
                   sepolia.app.ens.domains
                 </a>{" "}
                 (needs Sepolia ETH for gas and MockUSDC for the fee; mint MockUSDC from the registrar docs). Then set
-                that name as your primary name so the registry reverse record forward-resolves to your wallet. Agent ID
-                issuance on Sepolia requires an issuer attestation; the live BNB Chain handle above is shown honestly as
-                a read-only check.
+                that name as your primary name so the Universal Resolver reverse record forward-resolves to your wallet.
+                Agent ID issuance on Sepolia requires an issuer attestation; the live BNB Chain handle above is shown
+                honestly as a read-only check.
               </p>
             )}
             <p className="text-sm opacity-80">
