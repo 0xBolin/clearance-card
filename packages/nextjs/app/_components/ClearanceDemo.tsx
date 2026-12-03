@@ -18,11 +18,12 @@ import {
   DEMO_ENS_LABEL,
   ENS_UNIVERSAL_RESOLVER,
   IdentityKind,
-  MERCHANT_ADDRESS,
+  SEPOLIA_CLEARANCE_CARD,
   SPACE_ID_AGENT_NFT,
-  UNLISTED_ADDRESS,
+  payeesFor,
 } from "~~/utils/clearance/constants";
 import { formatExpiry, kindLabel, laneLabel, policyMessage } from "~~/utils/clearance/format";
+import { getBlockExplorerTxLink } from "~~/utils/scaffold-eth";
 
 type Busy =
   | null
@@ -63,6 +64,22 @@ type CardData = {
 const newSettlementId = (cardId: bigint, address: AddressType) =>
   keccak256(stringToHex(`clearance:${address}:${cardId}:${Date.now()}:${crypto.randomUUID()}`));
 
+const SettlementHashLink = ({ hash, chainId, isLocal }: { hash: Hex; chainId: number; isLocal: boolean }) => {
+  if (isLocal) {
+    return (
+      <Link href={`/blockexplorer/transaction/${hash}`} className="link link-primary break-all">
+        {hash}
+      </Link>
+    );
+  }
+  const href = getBlockExplorerTxLink(chainId, hash);
+  return (
+    <a href={href || undefined} className="link link-primary break-all" target="_blank" rel="noreferrer">
+      {hash}
+    </a>
+  );
+};
+
 const identityFrom = (data: unknown): IdentityData => {
   if (!data) return { verified: false, kind: 0, label: "" };
   if (Array.isArray(data)) {
@@ -80,9 +97,11 @@ const cardFrom = (data: unknown): CardData | undefined => {
 };
 
 export const ClearanceDemo = () => {
-  const { address: connectedAddress } = useAccount();
+  const { address: connectedAddress, chain } = useAccount();
   const { targetNetwork } = useTargetNetwork();
   const isLocalNetwork = targetNetwork.id === hardhat.id;
+  const isSepolia = targetNetwork.id === sepolia.id;
+  const { merchant: merchantAddress, unlisted: unlistedAddress } = payeesFor(targetNetwork.id);
   const liveAgent = useSpaceIdAgentId(connectedAddress);
   const { data: rpcEnsName, isLoading: rpcEnsLoading } = useEnsName({
     address: connectedAddress,
@@ -231,7 +250,7 @@ export const ClearanceDemo = () => {
       if (!connectedAddress) throw new Error("Connect a wallet first.");
       const cap = parseEther("0.1");
       const duration = BigInt(24 * 3600);
-      const check = await readCheck("checkIssueVerified", [connectedAddress, cap, duration, [MERCHANT_ADDRESS]]);
+      const check = await readCheck("checkIssueVerified", [connectedAddress, cap, duration, [merchantAddress]]);
       if (!check.allowed) {
         show("err", check.reason);
         return;
@@ -244,14 +263,14 @@ export const ClearanceDemo = () => {
       if (!connectedAddress) throw new Error("Connect a wallet first.");
       const cap = parseEther(capInput || "0");
       const duration = BigInt(Math.round(Number(durationHours || "0") * 3600));
-      const check = await readCheck("checkIssueVerified", [connectedAddress, cap, duration, [MERCHANT_ADDRESS]]);
+      const check = await readCheck("checkIssueVerified", [connectedAddress, cap, duration, [merchantAddress]]);
       if (!check.allowed) {
         show("err", check.reason);
         return;
       }
       await writeCard({
         functionName: "issueVerifiedCard",
-        args: [cap, duration, [MERCHANT_ADDRESS]],
+        args: [cap, duration, [merchantAddress]],
         value: cap,
       });
       await refresh();
@@ -266,7 +285,7 @@ export const ClearanceDemo = () => {
         connectedAddress,
         prepaidMaxCap,
         prepaidMaxDuration,
-        [MERCHANT_ADDRESS],
+        [merchantAddress],
         prepaidMaxCap,
       ]);
       if (!check.allowed) {
@@ -275,7 +294,7 @@ export const ClearanceDemo = () => {
       }
       await writeCard({
         functionName: "openPrepaidCard",
-        args: [prepaidMaxCap, prepaidMaxDuration, [MERCHANT_ADDRESS]],
+        args: [prepaidMaxCap, prepaidMaxDuration, [merchantAddress]],
         value: prepaidMaxCap,
       });
       await refresh();
@@ -321,7 +340,7 @@ export const ClearanceDemo = () => {
       const ctx = requireCard();
       const amount = parseEther(payAmount || "0");
       const settlementId = newSettlementId(ctx.cardId, ctx.address);
-      await sendPay(MERCHANT_ADDRESS, amount, settlementId);
+      await sendPay(merchantAddress, amount, settlementId);
     });
 
   const refuseOverCap = () =>
@@ -332,13 +351,13 @@ export const ClearanceDemo = () => {
       const check = await readCheck("checkPay", [
         ctx.cardId,
         ctx.address,
-        MERCHANT_ADDRESS,
+        merchantAddress,
         overCapAmount,
         settlementId,
       ]);
       show("err", check.reason || "Payment would exceed the card's spending cap");
       if (check.allowed) {
-        await writeCard({ functionName: "pay", args: [ctx.cardId, MERCHANT_ADDRESS, overCapAmount, settlementId] });
+        await writeCard({ functionName: "pay", args: [ctx.cardId, merchantAddress, overCapAmount, settlementId] });
       }
     });
 
@@ -347,10 +366,10 @@ export const ClearanceDemo = () => {
       const ctx = requireCard();
       const amount = parseEther("0.001");
       const settlementId = newSettlementId(ctx.cardId, ctx.address);
-      const check = await readCheck("checkPay", [ctx.cardId, ctx.address, UNLISTED_ADDRESS, amount, settlementId]);
+      const check = await readCheck("checkPay", [ctx.cardId, ctx.address, unlistedAddress, amount, settlementId]);
       show("err", check.reason || "Payee is not on this card's allowlist");
       if (check.allowed) {
-        await writeCard({ functionName: "pay", args: [ctx.cardId, UNLISTED_ADDRESS, amount, settlementId] });
+        await writeCard({ functionName: "pay", args: [ctx.cardId, unlistedAddress, amount, settlementId] });
       }
     });
 
@@ -390,7 +409,7 @@ export const ClearanceDemo = () => {
         throw new Error("Hold a payment first so there is a settlement id waiting for a hash.");
       }
       const amount = parseEther(payAmount || "0");
-      await sendPay(MERCHANT_ADDRESS, amount, lock.settlementId);
+      await sendPay(merchantAddress, amount, lock.settlementId);
     });
 
   const replaySettlement = () =>
@@ -400,12 +419,12 @@ export const ClearanceDemo = () => {
         throw new Error("Confirm a payment first so there is a settlement hash to replay.");
       }
       const amount = parseEther(payAmount || "0");
-      const check = await readCheck("checkPay", [ctx.cardId, ctx.address, MERCHANT_ADDRESS, amount, lock.settlementId]);
+      const check = await readCheck("checkPay", [ctx.cardId, ctx.address, merchantAddress, amount, lock.settlementId]);
       show("err", check.reason || "This settlement id was already used; refusing a duplicate debit");
       if (check.allowed) {
         await writeCard({
           functionName: "pay",
-          args: [ctx.cardId, MERCHANT_ADDRESS, amount, lock.settlementId],
+          args: [ctx.cardId, merchantAddress, amount, lock.settlementId],
         });
       }
     });
@@ -433,8 +452,9 @@ export const ClearanceDemo = () => {
       {!connectedAddress ? (
         <div className="alert alert-info mb-6">
           <span>
-            Connect a wallet to start. On the local Anvil chain, use Connect Wallet → Burner Wallet, then the faucet if
-            needed.
+            Connect a wallet to start. For the Sepolia demo, switch the wallet to <strong>Ethereum Sepolia</strong> and
+            connect the account that already has primary name <code>bolin.eth</code>. On the local Anvil chain, use
+            Connect Wallet → Burner Wallet, then the faucet if needed.
           </span>
         </div>
       ) : (
@@ -443,6 +463,26 @@ export const ClearanceDemo = () => {
           <Address address={connectedAddress} chain={targetNetwork} />
           <span className={`badge ${identity.verified ? "badge-success" : "badge-warning"}`}>
             {identity.verified ? kindLabel(identity.kind, identity.label) : "Unverified"}
+          </span>
+          <span className="badge badge-outline">{targetNetwork.name}</span>
+        </div>
+      )}
+
+      {connectedAddress && !isLocalNetwork && chain && chain.id !== sepolia.id && (
+        <div className="alert alert-warning mb-6">
+          <span>
+            This wallet is not on Ethereum Sepolia. Switch the network in your wallet (or the RainbowKit network picker)
+            to talk to the deployed Clearance Card.
+          </span>
+        </div>
+      )}
+
+      {isSepolia && (
+        <div className="alert alert-info mb-6 text-sm">
+          <span>
+            Sepolia Clearance Card <code className="break-all">{SEPOLIA_CLEARANCE_CARD}</code>. Merchant A is the
+            project deployer <code className="break-all">{merchantAddress}</code>. A verified card funds its cap up
+            front (demo default 0.1 ETH, plus a little gas). A clean payment default is 0.01 ETH to Merchant A.
           </span>
         </div>
       )}
@@ -587,7 +627,7 @@ export const ClearanceDemo = () => {
               </label>
             </div>
             <div className="text-sm">
-              Allowlisted payee (Merchant A): <Address address={MERCHANT_ADDRESS} chain={targetNetwork} />
+              Allowlisted payee (Merchant A): <Address address={merchantAddress} chain={targetNetwork} />
             </div>
             <button className="btn btn-primary w-fit" disabled={busy !== null} onClick={issueVerified}>
               {busy === "issue" ? "Issuing…" : "Issue verified card and fund the cap"}
@@ -614,8 +654,8 @@ export const ClearanceDemo = () => {
           <div className="card-body">
             <h2 className="card-title">3. Clean payment</h2>
             <p>
-              Pay Merchant A within the remaining cap. The settlement transaction hash is shown and is clickable in the
-              local block explorer.
+              Pay Merchant A within the remaining cap. The settlement transaction hash is shown and is clickable: the
+              local block explorer on Anvil, or Sepolia Etherscan on testnet.
             </p>
             <label className="form-control max-w-xs">
               <span className="label-text">Amount (ETH)</span>
@@ -628,9 +668,7 @@ export const ClearanceDemo = () => {
               <div className="bg-base-200 rounded-lg p-4 text-sm space-y-2">
                 <div>
                   Settlement hash:{" "}
-                  <Link href={`/blockexplorer/transaction/${lock.hash}`} className="link link-primary break-all">
-                    {lock.hash}
-                  </Link>
+                  <SettlementHashLink hash={lock.hash} chainId={targetNetwork.id} isLocal={isLocalNetwork} />
                 </div>
                 {lock.settlementId && <div className="break-all opacity-70">Settlement id {lock.settlementId}</div>}
               </div>
@@ -664,7 +702,8 @@ export const ClearanceDemo = () => {
               </button>
             </div>
             <div className="text-sm opacity-70">
-              Unlisted address used in this demo: <Address address={UNLISTED_ADDRESS} chain={targetNetwork} />
+              Unlisted address used in this demo (not Merchant A):{" "}
+              <Address address={unlistedAddress} chain={targetNetwork} />
             </div>
           </div>
         </section>
@@ -673,7 +712,8 @@ export const ClearanceDemo = () => {
           <div className="card-body">
             <h2 className="card-title">5. Retry without a settlement hash</h2>
             <p>
-              Anvil confirms quickly, so this step lets you hold a payment before it is submitted. While it has a
+              On Anvil, confirmation is immediate, so this step lets you hold a payment before it is submitted. On
+              Sepolia, wait for the transaction to confirm to get a clickable explorer hash. While a payment has a
               settlement id but no hash, a retry is refused in the UI. After confirmation, replaying the same settlement
               id is refused onchain.
             </p>
@@ -706,9 +746,7 @@ export const ClearanceDemo = () => {
                 {lock.hash ? (
                   <div>
                     Settlement hash:{" "}
-                    <Link href={`/blockexplorer/transaction/${lock.hash}`} className="link link-primary break-all">
-                      {lock.hash}
-                    </Link>
+                    <SettlementHashLink hash={lock.hash} chainId={targetNetwork.id} isLocal={isLocalNetwork} />
                   </div>
                 ) : (
                   <div>No settlement hash yet.</div>

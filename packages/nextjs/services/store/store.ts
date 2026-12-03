@@ -16,10 +16,14 @@ type GlobalState = {
   setTargetNetwork: (newTargetNetwork: ChainWithAttributes) => void;
 };
 
+const defaultChainId = Number(process.env.NEXT_PUBLIC_DEFAULT_CHAIN_ID);
+const defaultNetwork =
+  scaffoldConfig.targetNetworks.find(network => network.id === defaultChainId) ?? scaffoldConfig.targetNetworks[0];
+
 export const useGlobalState = create<GlobalState>(set => ({
   targetNetwork: {
-    ...scaffoldConfig.targetNetworks[0],
-    ...NETWORKS_EXTRA_DATA[scaffoldConfig.targetNetworks[0].id],
+    ...defaultNetwork,
+    ...NETWORKS_EXTRA_DATA[defaultNetwork.id],
   },
   setTargetNetwork: (newTargetNetwork: ChainWithAttributes) => set(() => ({ targetNetwork: newTargetNetwork })),
 }));
