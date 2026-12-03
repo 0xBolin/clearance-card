@@ -139,7 +139,16 @@ yarn deploy --file DeploySepolia.s.sol --network sepolia --keystore clearance-ca
 
 That script deploys `EnsIdentityVerifier`, `AgentIdAttester` (attester = deployer), `CompositeIdentityVerifier`, and `ClearanceCard`. Localhost deploys stay on the mock verifier.
 
-The project deployer is `0x63E4a3d0a711Ac7bd06F3c652a545BC3923e23B8`. Fund it from the [Google Cloud Sepolia faucet](https://cloud.google.com/application/web3/faucet/ethereum/sepolia) (or another public faucet) before running the command above if the balance is zero.
+Sepolia contracts, already broadcast from `0x63E4a3d0a711Ac7bd06F3c652a545BC3923e23B8` (4 December 2026, 02:51 Asia/Shanghai). Frontend addresses are also in `packages/nextjs/contracts/deployedContracts.ts`.
+
+| Contract | Address | Deploy transaction |
+| --- | --- | --- |
+| `EnsIdentityVerifier` | [`0x344FfAd2f4864cB770b656fa97543158e99D7Fe5`](https://sepolia.etherscan.io/address/0x344FfAd2f4864cB770b656fa97543158e99D7Fe5) | [`0xf7abdfbf7373df6700de96e17c38de798de1c4bcbb6f3961ceac6d192147347a`](https://sepolia.etherscan.io/tx/0xf7abdfbf7373df6700de96e17c38de798de1c4bcbb6f3961ceac6d192147347a) |
+| `AgentIdAttester` | [`0xc34E56A8DDeb68FE1CFb7D4A421fcFCa27c609f2`](https://sepolia.etherscan.io/address/0xc34E56A8DDeb68FE1CFb7D4A421fcFCa27c609f2) | [`0xd5a9391b3fe0ba353f4079fe3e59a3ab119fbe933485d32bc8caa98585ee55df`](https://sepolia.etherscan.io/tx/0xd5a9391b3fe0ba353f4079fe3e59a3ab119fbe933485d32bc8caa98585ee55df) |
+| `CompositeIdentityVerifier` | [`0x06f6Aaa2dbFa00F621B1Ea693d9E8Ccd558290C6`](https://sepolia.etherscan.io/address/0x06f6Aaa2dbFa00F621B1Ea693d9E8Ccd558290C6) | [`0xfaf95dc59050747829731702287a4d3c59a8a7eb5b7146190e4991625cc51a0a`](https://sepolia.etherscan.io/tx/0xfaf95dc59050747829731702287a4d3c59a8a7eb5b7146190e4991625cc51a0a) |
+| `ClearanceCard` | [`0x6B1a21F7593743F236d541b646B86D667B6F2311`](https://sepolia.etherscan.io/address/0x6B1a21F7593743F236d541b646B86D667B6F2311) | [`0x26bfdb436550f90e2c54bfde8b862b14e2ed03ed6bac26beb9111a176b46fcb2`](https://sepolia.etherscan.io/tx/0x26bfdb436550f90e2c54bfde8b862b14e2ed03ed6bac26beb9111a176b46fcb2) |
+
+`EnsIdentityVerifier` is wired to the official Universal Resolver `0xeEeEEEeE14D718C2B47D9923Deab1335E144EeEe`. The card uses the composite verifier (ENS OR issuer attestation). Prepaid limits are 0.05 ETH and 1 hour. Do not put a raw private key in git or in chat.
 
 Public frontend RPCs (no API key) can be set in `packages/nextjs/.env.local` — see `.env.example`. `packages/foundry/.env` is gitignored.
 
