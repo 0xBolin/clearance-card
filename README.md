@@ -55,16 +55,18 @@ Optional: [http://localhost:3000/debug](http://localhost:3000/debug) calls every
 yarn test
 ```
 
-This runs Foundry unit tests, cap-boundary fuzz tests, and a handler-driven invariant: `address(card).balance` equals the sum of card balances.
+This runs Foundry unit tests, cap-boundary fuzz tests, a handler-driven invariant (`address(card).balance` equals the sum of card balances), and live-RPC fork tests: mainnet ENS (`vitalik.eth`) and the SPACE ID Agent ID contract on BNB Chain. Fork tests use public RPCs and fall back to the chain head if a pinned block is no longer served.
 
 ## Contracts
 
 | Contract | Role |
 | --- | --- |
 | `IIdentityVerifier` | Pluggable `verify(address) → (verified, kind, label)`. Fail closed. |
-| `MockIdentityVerifier` | Local demo: an account starts unverified; `setOwnIdentity` presents a mock ENS or Agent ID. |
-| `EnsIdentityVerifier` | Slot for later Sepolia/mainnet ENS. Currently fail-closed; not deployed on Anvil. Registry to wire later: `0x00000000000C2E074eC69A0dFb2997BA6C7d2e1e`. |
-| `SpaceIdAgentVerifier` | Slot for `.ai` Agent ID via SPACE ID’s soulbound NFT `0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F` on BNB Chain (`balanceOf` / `handleOf`). Not deployed on Anvil so night one is not blocked on a cross-chain read. Confirm that address onchain before any funded use. |
+| `MockIdentityVerifier` | Local Anvil demo only: an account starts unverified; `setOwnIdentity` presents a mock ENS or Agent ID. Still what `yarn deploy` (localhost) wires into the card. |
+| `EnsIdentityVerifier` | Trustless onchain ENS check against the official registry `0x00000000000C2E074eC69A0dFb2997BA6C7d2e1e` (mainnet and Sepolia). Requires a reverse record whose name forward-resolves back to the same address. Missing records, reverts, and mismatches are unverified. Not deployed on Anvil. |
+| `SpaceIdAgentVerifier` | Trustless on BNB Chain only: reads SPACE ID’s soulbound Agent ID NFT `0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F` (`balanceOf` / `handleOf`). Deploy this only on BNB Chain or a BSC fork — a Sepolia card cannot `eth_call` it. |
+| `AgentIdAttester` | Sepolia-side attestation that an address has an Agent ID handle. This is **not** a bridge and **not** a trustless BNB Chain read. Only the attester (the card issuer after a Sepolia deploy) can write or revoke a record. |
+| `CompositeIdentityVerifier` | ORs the ENS verifier and the Agent ID attester for Sepolia issuance. One failing branch does not pass the other. |
 | `ClearanceCard` | Cap, expiry, allowlist, lanes, and a settlement-id registry. Identity is checked at issuance and recorded on the card. |
 
 Default prepaid limits (constructor args, not magic gas numbers): **0.05 ETH** cap and **1 hour** duration. Verified cards use the cap and duration you enter in the UI (demo default: 0.1 ETH, 24 hours). Merchant A is Anvil account #1 (`0x70997970C51812dc3A010C7d01b50e0d17dc79C8`). The unlisted payee is Anvil account #2 (`0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC`).
@@ -76,6 +78,7 @@ The settlement *transaction hash* is produced by the wallet/chain and shown in t
 | Transition | Caller | Why they pay gas | If nobody calls |
 | --- | --- | --- | --- |
 | `setOwnIdentity` (mock only) | The account itself | Updates the demo identity | Account stays unverified; verified issuance stays rejected |
+| `attest` / `revoke` (Sepolia attester) | Card issuer / attester | Records or clears a Sepolia Agent ID attestation | Agent ID does not affect onchain issuance; live BNB Chain reads still show in the UI |
 | `issueVerifiedCard` | Verified holder | Receives a funded card | No verified card; payments cannot start on that lane |
 | `openPrepaidCard` | Unverified holder | Receives a tighter, fully funded card | No prepaid card |
 | `fund` | Anyone | Credits a card’s ETH balance | A zero-balance card cannot pay (fail closed) |
@@ -97,9 +100,48 @@ The issuer can change the verifier and prepaid limits for *future* cards. The is
 
 No hardware threshold / MPC, no mainnet custody revocation, no credit or invoice financing, no multi-agent trading, no prediction market, no Uniswap swap on this first slice, and no quantum / post-quantum signature story. Card actions are verifiable ETH payments on a local chain (and later a testnet), plus settlement hashes and idempotent retries.
 
-## Later: Sepolia
+## Identity on Sepolia and BNB Chain
 
-The frontend and deploy scripts still target Foundry/Anvil. To go to Sepolia you will need a funded deployer keystore (`yarn account:generate` or `yarn account:import` — do not paste a raw private key into chat), an RPC key in `packages/foundry/.env`, `yarn deploy --network sepolia`, and a verifier that actually reads ENS. GitHub push is a separate step once the remote is connected; this repo is local only for now.
+The local five-step demo is unchanged: `yarn chain` + `yarn deploy` still puts `MockIdentityVerifier` on the card. The UI still offers mock “Present ENS / Agent ID” buttons only on Anvil (chain id 31337).
+
+On Sepolia, issuance is gated by `CompositeIdentityVerifier`:
+
+| Check | What it is | Trust |
+| --- | --- | --- |
+| ENS primary name | `EnsIdentityVerifier` reads the official registry `0x00000000000C2E074eC69A0dFb2997BA6C7d2e1e` on Sepolia. The name must reverse-resolve and forward-resolve to the same address. | Trustless onchain. Fail closed. Offchain / CCIP-Read-only names will not pass. |
+| SPACE ID Agent ID (UI) | The app does a browser `eth_call` to `0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F` on BNB Chain (`balanceOf` / `handleOf`) and shows the handle for the **connected** wallet. | Live read only. The Sepolia card cannot see this. It is not a fake onchain registration. |
+| Agent ID (issuance) | `AgentIdAttester` on Sepolia, written by the issuer. | Attestation, not a bridge. Labelled as such in the UI and here. |
+
+You can confirm a handle yourself (replace the address):
+
+```bash
+cast call 0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F "handleOf(address)(string)" 0xYourAddress --rpc-url https://bsc-dataseed.binance.org
+```
+
+### Register a Sepolia ENS name for the demo
+
+Neither of the project wallets is registered for you in this repo. To get a name a judge (or you) can use:
+
+1. Fund the wallet with Sepolia ETH (gas). A working faucet: [Google Cloud Sepolia faucet](https://cloud.google.com/application/web3/faucet/ethereum/sepolia).
+2. Open the official [Sepolia ENS App](https://sepolia.app.ens.domains/) (explorer: [sepolia.explorer.ens.domains](https://sepolia.explorer.ens.domains/)).
+3. Register a name. The registration fee is MockUSDC (test token, freely mintable — see the [ENS app-developer docs](https://docs.ens.domains/ensv2/tutorial-app-developers/)).
+4. Set that name as the wallet’s **primary name** so a reverse record exists and the name forward-resolves to the same address.
+
+The Sepolia ENS App currently talks to the ENSv2 deployment; reverse records still sit on v1 infrastructure (ReverseMirror). This project’s verifier reads the official v1 registry address above and requires a matching forward resolution.
+
+### Deploy to Sepolia
+
+`foundry.toml` points the `sepolia` RPC at `https://ethereum-sepolia-rpc.publicnode.com`. Do not put a raw private key in git or in chat. Generate or import a Foundry keystore (`yarn account:generate` or `cast wallet import`), then:
+
+```bash
+yarn deploy --file DeploySepolia.s.sol --network sepolia --keystore clearance-card-sepolia
+```
+
+That script deploys `EnsIdentityVerifier`, `AgentIdAttester` (attester = deployer), `CompositeIdentityVerifier`, and `ClearanceCard`. Localhost deploys stay on the mock verifier.
+
+The project deployer’s current Sepolia balance is **zero**, so this pass stopped before broadcasting. Fund `0x63E4a3d0a711Ac7bd06F3c652a545BC3923e23B8` from the [Google Cloud Sepolia faucet](https://cloud.google.com/application/web3/faucet/ethereum/sepolia) (or another public faucet), then rerun the command above.
+
+Public frontend RPCs (no API key) can be set in `packages/nextjs/.env.local` — see `.env.example`. `packages/foundry/.env` is gitignored.
 
 ## License
 
