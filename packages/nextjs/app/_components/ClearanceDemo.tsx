@@ -4,18 +4,21 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Address } from "@scaffold-ui/components";
 import { type Address as AddressType, type Hex, formatEther, keccak256, parseEther, stringToHex } from "viem";
-import { useAccount } from "wagmi";
+import { hardhat, sepolia } from "viem/chains";
+import { useAccount, useEnsName } from "wagmi";
 import {
   useScaffoldContract,
   useScaffoldReadContract,
   useScaffoldWriteContract,
   useTargetNetwork,
 } from "~~/hooks/scaffold-eth";
+import { useSpaceIdAgentId } from "~~/hooks/useSpaceIdAgentId";
 import {
   DEMO_AGENT_LABEL,
   DEMO_ENS_LABEL,
   IdentityKind,
   MERCHANT_ADDRESS,
+  SPACE_ID_AGENT_NFT,
   UNLISTED_ADDRESS,
 } from "~~/utils/clearance/constants";
 import { formatExpiry, kindLabel, laneLabel, policyMessage } from "~~/utils/clearance/format";
@@ -78,6 +81,14 @@ const cardFrom = (data: unknown): CardData | undefined => {
 export const ClearanceDemo = () => {
   const { address: connectedAddress } = useAccount();
   const { targetNetwork } = useTargetNetwork();
+  const isLocalNetwork = targetNetwork.id === hardhat.id;
+  const liveAgent = useSpaceIdAgentId(connectedAddress);
+  const { data: rpcEnsName, isLoading: rpcEnsLoading } = useEnsName({
+    address: connectedAddress,
+    chainId: targetNetwork.id === sepolia.id ? sepolia.id : targetNetwork.id,
+    query: { enabled: Boolean(connectedAddress) && !isLocalNetwork },
+  });
+
   const { data: clearance } = useScaffoldContract({ contractName: "ClearanceCard" });
   const { writeContractAsync: writeVerifier } = useScaffoldWriteContract({ contractName: "MockIdentityVerifier" });
   const { writeContractAsync: writeCard } = useScaffoldWriteContract({ contractName: "ClearanceCard" });
@@ -459,40 +470,88 @@ export const ClearanceDemo = () => {
           <div className="card-body">
             <h2 className="card-title">1. Identity gate</h2>
             <p>
-              Accounts start unverified (fail closed). The local demo uses a mock verifier so you can present an ENS
-              name or a <code>.ai</code> Agent ID without a cross-chain read. Real ENS (Sepolia) and SPACE ID Agent ID
-              slots are in the contracts, unused tonight.
+              Accounts start unverified (fail closed). On Anvil, a mock verifier lets you present an ENS name or a{" "}
+              <code>.ai</code> Agent ID so the five-step walkthrough stays self-contained. On Sepolia, the card contract
+              reads ENS from the official registry <code>0x00000000000C2E074eC69A0dFb2997BA6C7d2e1e</code> (reverse
+              record plus a matching forward resolution). It cannot <code>eth_call</code> BNB Chain.
             </p>
-            <div className="flex flex-wrap gap-2">
-              <button
-                className="btn btn-sm"
-                disabled={busy !== null}
-                onClick={() => setIdentity(IdentityKind.None, "", "clear")}
-              >
-                {busy === "clear" ? "Clearing…" : "Remain unverified"}
-              </button>
-              <button
-                className="btn btn-sm btn-primary"
-                disabled={busy !== null}
-                onClick={() => setIdentity(IdentityKind.Ens, DEMO_ENS_LABEL, "ens")}
-              >
-                {busy === "ens" ? "Presenting…" : `Present ENS (${DEMO_ENS_LABEL})`}
-              </button>
-              <button
-                className="btn btn-sm btn-primary"
-                disabled={busy !== null}
-                onClick={() => setIdentity(IdentityKind.AgentId, DEMO_AGENT_LABEL, "agent")}
-              >
-                {busy === "agent" ? "Presenting…" : `Present .ai Agent ID (${DEMO_AGENT_LABEL})`}
-              </button>
-              <button
-                className="btn btn-sm btn-outline btn-error"
-                disabled={busy !== null}
-                onClick={tryVerifiedWhileUnverified}
-              >
-                {busy === "tryVerified" ? "Checking…" : "Try a verified card while unverified"}
-              </button>
-            </div>
+            {connectedAddress && (
+              <div className="bg-base-200 rounded-lg p-4 text-sm space-y-2">
+                <div>
+                  <strong>BNB Chain live read</strong> (SPACE ID Agent ID{" "}
+                  <code className="break-all">{SPACE_ID_AGENT_NFT}</code>). This is a browser <code>eth_call</code> to
+                  BNB Chain, not a Sepolia contract read and not a bridge.
+                </div>
+                {liveAgent.loading ? (
+                  <div>Checking BNB Chain…</div>
+                ) : liveAgent.error ? (
+                  <div className="text-error">Could not read SPACE ID: {liveAgent.error}</div>
+                ) : liveAgent.handle ? (
+                  <div>
+                    Handle on this address: <strong>{liveAgent.handle}</strong>. The Sepolia card will not see this
+                    unless the issuer writes an Agent ID attestation.
+                  </div>
+                ) : (
+                  <div>No SPACE ID Agent ID on this connected address.</div>
+                )}
+                {!isLocalNetwork && (
+                  <div>
+                    <strong>RPC / Universal Resolver ENS</strong> (informational, may use the connected chain&apos;s
+                    RPC):{" "}
+                    {rpcEnsLoading ? "Looking up…" : rpcEnsName ? String(rpcEnsName) : "No primary name returned."}{" "}
+                    Issuance uses the onchain registry verifier, not this RPC lookup alone.
+                  </div>
+                )}
+                <div>
+                  <strong>Card verifier (this chain)</strong>:{" "}
+                  {identity.verified ? kindLabel(identity.kind, identity.label) : "Unverified"}
+                </div>
+              </div>
+            )}
+            {isLocalNetwork && (
+              <div className="flex flex-wrap gap-2">
+                <button
+                  className="btn btn-sm"
+                  disabled={busy !== null}
+                  onClick={() => setIdentity(IdentityKind.None, "", "clear")}
+                >
+                  {busy === "clear" ? "Clearing…" : "Remain unverified"}
+                </button>
+                <button
+                  className="btn btn-sm btn-primary"
+                  disabled={busy !== null}
+                  onClick={() => setIdentity(IdentityKind.Ens, DEMO_ENS_LABEL, "ens")}
+                >
+                  {busy === "ens" ? "Presenting…" : `Present ENS (${DEMO_ENS_LABEL})`}
+                </button>
+                <button
+                  className="btn btn-sm btn-primary"
+                  disabled={busy !== null}
+                  onClick={() => setIdentity(IdentityKind.AgentId, DEMO_AGENT_LABEL, "agent")}
+                >
+                  {busy === "agent" ? "Presenting…" : `Present .ai Agent ID (${DEMO_AGENT_LABEL})`}
+                </button>
+                <button
+                  className="btn btn-sm btn-outline btn-error"
+                  disabled={busy !== null}
+                  onClick={tryVerifiedWhileUnverified}
+                >
+                  {busy === "tryVerified" ? "Checking…" : "Try a verified card while unverified"}
+                </button>
+              </div>
+            )}
+            {!isLocalNetwork && (
+              <p className="text-sm opacity-80">
+                Mock identity buttons are hidden on Sepolia. Register a primary ENS name at{" "}
+                <a className="link" href="https://sepolia.app.ens.domains/" target="_blank" rel="noreferrer">
+                  sepolia.app.ens.domains
+                </a>{" "}
+                (needs Sepolia ETH for gas and MockUSDC for the fee; mint MockUSDC from the registrar docs). Then set
+                that name as your primary name so the registry reverse record forward-resolves to your wallet. Agent ID
+                issuance on Sepolia requires an issuer attestation; the live BNB Chain handle above is shown honestly as
+                a read-only check.
+              </p>
+            )}
             <p className="text-sm opacity-80">
               Unverified prepaid path (if you skip identity): max cap {prepaidCapEth} ETH, max term {prepaidHours} hour,
               a single allowlisted payee, and the cap must be fully funded up front.
