@@ -159,7 +159,13 @@ Sepolia contracts, already broadcast from `0x63E4a3d0a711Ac7bd06F3c652a545BC3923
 
 Public frontend RPCs (no API key) can be set in `packages/nextjs/.env.local` — see `.env.example`. `packages/foundry/.env` is gitignored. A public Sepolia frontend build should set `NEXT_PUBLIC_DEFAULT_CHAIN_ID=11155111` so the UI opens on Ethereum Sepolia instead of Anvil.
 
+### Public Sepolia demo
+
+The hosted frontend is at [https://clearance-card.laubolin0816.workers.dev](https://clearance-card.laubolin0816.workers.dev). It talks to the Sepolia contracts below. Rebuild the static export with `NEXT_PUBLIC_IPFS_BUILD=true NEXT_PUBLIC_DEFAULT_CHAIN_ID=11155111 yarn build` in `packages/nextjs` before redeploying the Worker.
+
 ### Walk the five-step demo on Sepolia
+
+Open [https://clearance-card.laubolin0816.workers.dev](https://clearance-card.laubolin0816.workers.dev).
 
 Use a wallet that already has a Sepolia primary ENS name (the ETHGlobal wallet `0x0985d0d169107DdB5F72FBfD53cAe1e28930d17F` is `bolin.eth`) and enough Sepolia ETH for the card cap plus gas (~0.1 ETH at the demo default, plus a little more). Switch the wallet to **Ethereum Sepolia**, open the app, and connect that account. The onchain verifier should show `bolin.eth`. The live BNB Chain Agent ID handle is a read-only check and does not by itself unlock verified issuance.
 

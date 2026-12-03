@@ -1,0 +1,10 @@
+{
+  "name": "clearance-card",
+  // Compatibility date used for the live Worker. Do not set a future date.
+  "compatibility_date": "2025-09-15",
+  "assets": {
+    "directory": "./out",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page"
+  }
+}
