@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useFetchNativeCurrencyPrice } from "@scaffold-ui/hooks";
 import { hardhat } from "viem/chains";
 import { CurrencyDollarIcon, HeartIcon, MagnifyingGlassIcon } from "@heroicons/react/24/outline";
@@ -12,12 +13,14 @@ import { useTargetNetwork } from "~~/hooks/scaffold-eth/useTargetNetwork";
  * Site footer
  */
 export const Footer = () => {
+  const pathname = usePathname();
+  const demo = pathname === "/";
   const { targetNetwork } = useTargetNetwork();
   const isLocalNetwork = targetNetwork.id === hardhat.id;
   const { price: nativeCurrencyPrice } = useFetchNativeCurrencyPrice();
 
   return (
-    <footer className={`${styles.foot} min-h-0 py-5 px-1 mb-11 lg:mb-0`}>
+    <footer className={`${styles.foot} min-h-0 px-1 ${demo ? "py-0 mb-0" : "py-5 mb-11 lg:mb-0"}`}>
       <div className="fixed flex justify-between items-center w-full z-10 p-4 bottom-0 left-0 pointer-events-none">
         <div className="flex flex-col md:flex-row gap-2 pointer-events-auto">
           {nativeCurrencyPrice > 0 && (
@@ -40,38 +43,45 @@ export const Footer = () => {
         </div>
         <SwitchTheme className={`pointer-events-auto ${isLocalNetwork ? "self-end md:self-auto" : ""}`} />
       </div>
-      <div className="w-full">
-        <div className="menu menu-horizontal w-full">
-          <div className="flex justify-center items-center gap-2 text-sm w-full">
-            <div className="text-center">
-              <a href="https://github.com/scaffold-eth/se-2" target="_blank" rel="noreferrer" className="link">
-                Fork me
-              </a>
-            </div>
-            <span>·</span>
-            <div className="flex justify-center items-center gap-2">
-              <p className="m-0 text-center">
-                Built with <HeartIcon className="inline-block h-4 w-4" /> at
-              </p>
-              <a
-                className="flex justify-center items-center gap-1"
-                href="https://buidlguidl.com/"
-                target="_blank"
-                rel="noreferrer"
-              >
-                <BuidlGuidlLogo className="w-3 h-5 pb-1" />
-                <span className="link">BuidlGuidl</span>
-              </a>
-            </div>
-            <span>·</span>
-            <div className="text-center">
-              <a href="https://t.me/joinchat/KByvmRe5wkR-8F_zz6AjpA" target="_blank" rel="noreferrer" className="link">
-                Support
-              </a>
+      {!demo && (
+        <div className="w-full">
+          <div className="menu menu-horizontal w-full">
+            <div className="flex justify-center items-center gap-2 text-sm w-full">
+              <div className="text-center">
+                <a href="https://github.com/scaffold-eth/se-2" target="_blank" rel="noreferrer" className="link">
+                  Fork me
+                </a>
+              </div>
+              <span>·</span>
+              <div className="flex justify-center items-center gap-2">
+                <p className="m-0 text-center">
+                  Built with <HeartIcon className="inline-block h-4 w-4" /> at
+                </p>
+                <a
+                  className="flex justify-center items-center gap-1"
+                  href="https://buidlguidl.com/"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <BuidlGuidlLogo className="w-3 h-5 pb-1" />
+                  <span className="link">BuidlGuidl</span>
+                </a>
+              </div>
+              <span>·</span>
+              <div className="text-center">
+                <a
+                  href="https://t.me/joinchat/KByvmRe5wkR-8F_zz6AjpA"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="link"
+                >
+                  Support
+                </a>
+              </div>
             </div>
           </div>
         </div>
-      </div>
+      )}
     </footer>
   );
 };

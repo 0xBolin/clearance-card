@@ -127,6 +127,7 @@ export const ClearanceDemo = () => {
   const [payAmount, setPayAmount] = useState("0.01");
   const [active, setActive] = useState(0);
   const [furthest, setFurthest] = useState(0);
+  const [started, setStarted] = useState(false);
   const [paidSnapshot, setPaidSnapshot] = useState<{ hash: Hex; settlementId?: Hex } | null>(null);
   const [policyReason, setPolicyReason] = useState<string | null>(null);
   const [identityNote, setIdentityNote] = useState<string | null>(null);
@@ -443,22 +444,57 @@ export const ClearanceDemo = () => {
     const next = Math.min(active + 1, rail.length - 1);
     setActive(next);
     setFurthest(reached => Math.max(reached, next));
+    window.scrollTo(0, 0);
   };
-  const goBack = () => setActive(current => Math.max(0, current - 1));
+  const goBack = () => {
+    if (active === 0) {
+      setStarted(false);
+      window.scrollTo(0, 0);
+      return;
+    }
+    setActive(current => Math.max(0, current - 1));
+    window.scrollTo(0, 0);
+  };
+
+  if (!started) {
+    return (
+      <div className={`${styles.sheet} ${styles.cover} product-root grow`}>
+        <div className={styles.masthead}>
+          <p className={styles.kicker}>ETHGlobal Agentic Markets</p>
+          <h1 className={styles.title}>Clearance Card</h1>
+          <p className={styles.lede}>
+            This is a spending card for an agent. A verified name can open a card with a spending cap, an expiry, and a
+            list of allowed payees. That name is a primary ENS name, such as <code>bolin.eth</code>, or a{" "}
+            <code>.ai</code> Agent ID. On Sepolia, a verified agent can also swap through Uniswap under the card. If a
+            payment is over the cap, off the list, or retried before it has a transaction hash, this page shows the
+            reason.
+          </p>
+        </div>
+        {!connectedAddress ? (
+          <div className="alert alert-info mb-6">
+            <span>
+              Connect a wallet to start. For the Sepolia demo, switch the wallet to <strong>Ethereum Sepolia</strong>{" "}
+              and connect the account whose primary name is <code>bolin.eth</code>. On the local Anvil chain, use
+              Connect Wallet → Burner Wallet, then the faucet if the account needs ETH.
+            </span>
+          </div>
+        ) : null}
+        <button
+          type="button"
+          className="btn btn-primary w-fit"
+          onClick={() => {
+            setStarted(true);
+            window.scrollTo(0, 0);
+          }}
+        >
+          Start
+        </button>
+      </div>
+    );
+  }
 
   return (
-    <div className={`${styles.sheet} product-root grow`}>
-      <div className={styles.masthead}>
-        <p className={styles.kicker}>ETHGlobal Agentic Markets</p>
-        <h1 className={styles.title}>Clearance Card</h1>
-        <p className={styles.lede}>
-          This is a spending card for an agent. A verified name can open a card with a spending cap, an expiry, and a
-          list of allowed payees. That name is a primary ENS name, such as <code>bolin.eth</code>, or a <code>.ai</code>{" "}
-          Agent ID. On Sepolia, a verified agent can also swap through Uniswap under the card. If a payment is over the
-          cap, off the list, or retried before it has a transaction hash, this page shows the reason.
-        </p>
-      </div>
-
+    <div className={`${styles.sheet} ${styles.flow} product-root grow`}>
       {!connectedAddress ? (
         <div className="alert alert-info mb-6">
           <span>
@@ -486,13 +522,11 @@ export const ClearanceDemo = () => {
       )}
 
       {isSepolia && (
-        <div className="alert alert-info mb-6 text-sm">
-          <span>
-            Sepolia card <code className="break-all">{SEPOLIA_CLEARANCE_CARD}</code>. Merchant A{" "}
-            <code className="break-all">{merchantAddress}</code>. A verified card is funded when it is issued (demo
-            default 0.1 ETH, plus a little gas). A normal payment is 0.01 ETH to Merchant A.
-          </span>
-        </div>
+        <p className={styles.fine}>
+          Sepolia card <code className="break-all">{SEPOLIA_CLEARANCE_CARD}</code>. Merchant A{" "}
+          <code className="break-all">{merchantAddress}</code>. A verified card is funded when it is issued (demo
+          default 0.1 ETH, plus a little gas). A normal payment is 0.01 ETH to Merchant A.
+        </p>
       )}
 
       <ol className={styles.rail}>
@@ -602,6 +636,13 @@ export const ClearanceDemo = () => {
                 </button>
               </div>
             )}
+            <p className="text-sm opacity-80">
+              If you skip a verified name, you can open a prepaid card. The cap is at most {prepaidCapEth} ETH. The
+              expiry is at most {prepaidHours} hour. Only one payee is allowed. The cap must be funded up front.
+            </p>
+            <button className="btn btn-sm btn-outline w-fit" disabled={busy !== null} onClick={openPrepaid}>
+              {busy === "prepaid" ? "Opening…" : "Open a stricter prepaid card"}
+            </button>
             {!isLocalNetwork && (
               <p className="text-sm opacity-80">
                 On Sepolia, register a primary ENS name at{" "}
@@ -613,13 +654,6 @@ export const ClearanceDemo = () => {
                 is only a live read.
               </p>
             )}
-            <p className="text-sm opacity-80">
-              If you skip a verified name, you can open a prepaid card. The cap is at most {prepaidCapEth} ETH. The
-              expiry is at most {prepaidHours} hour. Only one payee is allowed. The cap must be funded up front.
-            </p>
-            <button className="btn btn-sm btn-outline w-fit" disabled={busy !== null} onClick={openPrepaid}>
-              {busy === "prepaid" ? "Opening…" : "Open a stricter prepaid card"}
-            </button>
           </div>
         </section>
 
@@ -789,7 +823,7 @@ export const ClearanceDemo = () => {
       </div>
 
       <div className={styles.nav}>
-        <button type="button" className="btn btn-outline" disabled={active === 0} onClick={goBack}>
+        <button type="button" className="btn btn-outline" onClick={goBack}>
           Back
         </button>
         {active < rail.length - 1 ? (

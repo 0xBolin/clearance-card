@@ -8,7 +8,7 @@ This project is a Scaffold-ETH 2 app (`npx create-eth@latest clearance-card -s f
 
 ## Six-step demo
 
-The home page is one URL. One step is on screen at a time. Continue unlocks after that step succeeds. Back returns to an earlier step and does not clear the wallet or the card.
+The home page is one URL. The introduction is a cover. Start opens the six steps. One step is on screen at a time. Continue unlocks after that step succeeds. Back returns to an earlier step, or from the first step to the cover, and does not clear the wallet or the card.
 
 1. **Identity.** Leave the connected wallet unverified and click “Try a verified card while unverified”. The refusal reason is shown on the page. Optionally open a stricter prepaid card (smaller cap, shorter term, single payee, fully funded). On Sepolia, a primary ENS name such as `bolin.eth` can unlock a verified card. The `.ai` handle from BNB Chain is a live read only and does not by itself unlock a Sepolia verified card.
 2. **Issue a card.** On Anvil, present a mock ENS name (`alice.eth`) and/or a mock `.ai` Agent ID (`alice.ai`), then issue a verified card with a cap, a duration, and Merchant A on the allowlist. On Sepolia, connect the wallet whose primary name is already set (for example `bolin.eth`) — mock “Present ENS / Agent ID” buttons are hidden there. A verified Sepolia card is issued with Merchant A and Uniswap SwapRouter02 on the allowlist. Prepaid cards stay single-payee (Merchant A only).
@@ -177,7 +177,7 @@ The hosted frontend is at [https://clearance-card.laubolin0816.workers.dev](http
 
 ### Walk the demo on Sepolia
 
-Open [https://clearance-card.laubolin0816.workers.dev](https://clearance-card.laubolin0816.workers.dev). The home page is one URL. One step is on screen at a time. Continue unlocks after that step succeeds. Back returns to an earlier step and does not clear the wallet or the card.
+Open [https://clearance-card.laubolin0816.workers.dev](https://clearance-card.laubolin0816.workers.dev). The home page is one URL. The introduction is a cover. Start opens the six steps. One step is on screen at a time. Continue unlocks after that step succeeds. Back returns to an earlier step, or from the first step to the cover, and does not clear the wallet or the card.
 
 Use a wallet that already has a Sepolia primary ENS name (the ETHGlobal wallet `0x0985d0d169107DdB5F72FBfD53cAe1e28930d17F` is `bolin.eth`) and enough Sepolia ETH for the card cap plus gas (~0.1 ETH at the demo default, plus a little more). Switch the wallet to **Ethereum Sepolia**, open the app, and connect that account. The onchain verifier should show `bolin.eth`. The live BNB Chain Agent ID handle is a read-only check and does not by itself unlock verified issuance.
 
