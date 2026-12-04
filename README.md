@@ -1,22 +1,23 @@
 # Clearance Card
 
-Identity-gated settlement card for [ETHGlobal Agentic Markets](https://ethglobal.com/). A holder presents a registered ENS name and/or a `.ai` Agent ID, receives a card with a cap, a term, and an allowlist, and can settle a payment. Unverified requests are rejected from that path (or limited to a stricter prepaid lane). Over-cap, unlisted, and unconfirmed retries fail closed, with the reason shown in the UI.
+Identity-gated settlement card for [ETHGlobal Agentic Markets](https://ethglobal.com/). A holder presents a registered ENS name and/or a `.ai` Agent ID, receives a card with a cap, a term, and an allowlist, and can settle a payment or, on Sepolia, swap through Uniswap under the card. Unverified requests are rejected from that path (or limited to a stricter prepaid lane). Over-cap, unlisted, and unconfirmed retries fail closed, with the reason shown in the UI.
 
-Working name: **Clearance Card**. The five-step demo runs on local Foundry Anvil and on Sepolia against the deployed contracts below.
+Working name: **Clearance Card**. The six-step demo runs on local Foundry Anvil and on Sepolia against the deployed contracts below. The public walkthrough is at [https://clearance-card.laubolin0816.workers.dev](https://clearance-card.laubolin0816.workers.dev).
 
 This project is a Scaffold-ETH 2 app (`npx create-eth@latest clearance-card -s foundry`, create-eth@2.1.0, Foundry + Next.js + RainbowKit + wagmi/viem). See [AI_USAGE.md](./AI_USAGE.md) for how the work was split between Bolin and AI assistance.
 
-## Five-step demo
+## Six-step demo
 
-1. **Identity gate.** Leave the connected wallet unverified and click “Try a verified card while unverified”. The refusal reason is shown on the page. Optionally open a stricter prepaid card (smaller cap, shorter term, single payee, fully funded).
-2. **Issue a card.** On Anvil, present a mock ENS name (`alice.eth`) and/or a mock `.ai` Agent ID (`alice.ai`), then issue a verified card with a cap, a duration, and Merchant A on the allowlist. On Sepolia, connect the wallet whose primary name is already set (for example `bolin.eth`) — mock “Present ENS / Agent ID” buttons are hidden there.
-3. **Clean payment.** Pay Merchant A within the remaining cap. The settlement transaction hash is shown and is clickable: the local [block explorer](http://localhost:3000/blockexplorer) on Anvil, or Sepolia Etherscan on testnet.
-4. **Policy refusals.** Click “Pay over cap” or “Pay an unlisted address”. The contract’s reason is shown; no debit is sent when the policy rejects it.
-5. **No hash, no retry.** Click “Hold a payment (no hash yet)” then “Retry now” — the UI refuses a second payment because there is no settlement hash. Submit the held payment to get a hash, then “Replay the same settlement id” to see the onchain duplicate-debit refusal.
+The home page is one URL. One step is on screen at a time. Continue unlocks after that step succeeds. Back returns to an earlier step and does not clear the wallet or the card.
 
-After a verified card is issued, the **Agent trade** panel runs a separate loop. The actor on screen is the ENS label from the card verifier (on Anvil, `alice.eth` after “Present ENS”). Anvil has no Uniswap pool, so that loop does not invent a swap: it settles 0.01 ETH to Merchant A through `pay()` and says so. Unverified wallets are refused with the same identity-gate reason as verified issuance. Over-cap, a router that is not allowlisted, and a replayed settlement id are refused with the contract reason.
+1. **Identity.** Leave the connected wallet unverified and click “Try a verified card while unverified”. The refusal reason is shown on the page. Optionally open a stricter prepaid card (smaller cap, shorter term, single payee, fully funded). On Sepolia, a primary ENS name such as `bolin.eth` can unlock a verified card. The `.ai` handle from BNB Chain is a live read only and does not by itself unlock a Sepolia verified card.
+2. **Issue a card.** On Anvil, present a mock ENS name (`alice.eth`) and/or a mock `.ai` Agent ID (`alice.ai`), then issue a verified card with a cap, a duration, and Merchant A on the allowlist. On Sepolia, connect the wallet whose primary name is already set (for example `bolin.eth`) — mock “Present ENS / Agent ID” buttons are hidden there. A verified Sepolia card is issued with Merchant A and Uniswap SwapRouter02 on the allowlist. Prepaid cards stay single-payee (Merchant A only).
+3. **Agent trade.** The actor on screen is the ENS label from the card verifier (`bolin.eth` when verified, otherwise “unverified agent”; on Anvil, `alice.eth` after “Present ENS”). On the live Sepolia card this is a 0.01 ETH to USDC swap through Uniswap, under the card. Anvil has no Uniswap pool, so that path does not invent a swap: it settles 0.01 ETH to Merchant A through `pay()` and says so. Unverified wallets are refused with the same identity-gate reason as verified issuance. Over-cap, a router that is not allowlisted, and a replayed settlement id are refused with the contract reason.
+4. **Payment.** Pay Merchant A within the remaining cap (demo default 0.01 ETH). The settlement transaction hash is shown and is clickable: the local [block explorer](http://localhost:3000/blockexplorer) on Anvil, or Sepolia Etherscan on testnet.
+5. **Refusals.** Click “Pay over cap” or “Pay an unlisted address”. The contract’s reason is shown; no debit is sent when the policy rejects it.
+6. **Retry.** A payment cannot be retried until it has a transaction hash. On Anvil, click “Hold a payment (no hash yet)” then “Retry now” — the UI refuses a second payment because there is no settlement hash. Submit the held payment to get a hash, then “Replay the same settlement id” to see the onchain duplicate-debit refusal. On Sepolia, wait until a payment confirms, then replay the same settlement id.
 
-Anvil confirms quickly, which is why step 5 includes an explicit hold. The client will also refuse a second in-flight payment (`pending`) until a hash is confirmed.
+Anvil confirms quickly, which is why step 6 includes an explicit hold. The client will also refuse a second in-flight payment (`pending`) until a hash is confirmed.
 
 ## Requirements
 
@@ -107,11 +108,11 @@ The issuer can change the verifier and prepaid limits for *future* cards. The is
 
 ## What this prototype is not
 
-No hardware threshold / MPC, no mainnet custody revocation, no credit or invoice financing, no multi-agent trading, no prediction market, and no quantum / post-quantum signature story. Card actions are verifiable ETH payments, plus one constrained Uniswap v3 swap on Ethereum Sepolia once the updated card is deployed. Settlement hashes and idempotent retries stay in place.
+No hardware threshold / MPC, no mainnet custody revocation, no credit or invoice financing, no multi-agent trading, no prediction market, and no quantum / post-quantum signature story. Card actions are verifiable ETH payments, plus one constrained Uniswap v3 swap on Ethereum Sepolia through the updated card. Settlement hashes and idempotent retries stay in place.
 
 ## Identity on Sepolia and BNB Chain
 
-The local five-step demo is unchanged: `yarn chain` + `yarn deploy` still puts `MockIdentityVerifier` on the card. The UI still offers mock “Present ENS / Agent ID” buttons only on Anvil (chain id 31337).
+The local six-step demo is unchanged: `yarn chain` + `yarn deploy` still puts `MockIdentityVerifier` on the card. The UI still offers mock “Present ENS / Agent ID” buttons only on Anvil (chain id 31337).
 
 On Sepolia, issuance is gated by `CompositeIdentityVerifier`:
 
@@ -180,12 +181,12 @@ Open [https://clearance-card.laubolin0816.workers.dev](https://clearance-card.la
 
 Use a wallet that already has a Sepolia primary ENS name (the ETHGlobal wallet `0x0985d0d169107DdB5F72FBfD53cAe1e28930d17F` is `bolin.eth`) and enough Sepolia ETH for the card cap plus gas (~0.1 ETH at the demo default, plus a little more). Switch the wallet to **Ethereum Sepolia**, open the app, and connect that account. The onchain verifier should show `bolin.eth`. The live BNB Chain Agent ID handle is a read-only check and does not by itself unlock verified issuance.
 
-1. Identity gate. While still unverified (or with a different account that has no primary name), click “Try a verified card while unverified” and read the refusal. The stricter prepaid lane is optional (0.05 ETH, 1 hour, fully funded). A wallet that is already `bolin.eth` can continue.
+1. Identity. While still unverified (or with a different account that has no primary name), click “Try a verified card while unverified” and read the refusal. The stricter prepaid lane is optional (0.05 ETH, 1 hour, fully funded). A wallet that is already `bolin.eth` can continue.
 2. Issue a card. Click “Issue verified card and fund the cap”. Merchant A on Sepolia is the project deployer `0x63E4a3d0a711Ac7bd06F3c652a545BC3923e23B8`.
-3. Agent trade. The large name is the connected identity (`bolin.eth` when verified, otherwise “unverified agent”). Run that agent. On the updated Sepolia card this is a Uniswap swap; details are under “Agent swap on Sepolia” below. Anvil has no pool, so that path falls back to a payment, not a swap.
-4. Clean payment. Pay Merchant A (demo default 0.01 ETH). When the transaction confirms, click the settlement hash — it opens [Sepolia Etherscan](https://sepolia.etherscan.io/).
-5. Policy refusals. Click “Pay over cap” and “Pay an unlisted address” (the unlisted payee is `0x000000000000000000000000000000000000dEaD`). The refusal reason is shown; no debit is sent.
-6. No hash, no retry. Click “Hold a payment (no hash yet)” then “Retry now” to see the UI block. Submit the held payment, then “Replay the same settlement id” to see the onchain refusal.
+3. Agent trade. The large name is the connected identity (`bolin.eth` when verified, otherwise “unverified agent”). Run that agent. On the live Sepolia card this is a Uniswap swap; details are under “Agent swap on Sepolia” below.
+4. Payment. Pay Merchant A (demo default 0.01 ETH). When the transaction confirms, click the settlement hash — it opens [Sepolia Etherscan](https://sepolia.etherscan.io/).
+5. Refusals. Click “Pay over cap” and “Pay an unlisted address” (the unlisted payee is `0x000000000000000000000000000000000000dEaD`). The refusal reason is shown; no debit is sent.
+6. Retry. On Sepolia, wait until a payment confirms, then click “Replay the same settlement id” to see the onchain refusal. The “Hold a payment (no hash yet)” button is for the local chain, where confirmation is instant; you can still use “Retry now” before a hash exists to see the UI block.
 
 Do not use Anvil account #1 / #2 as merchants on Sepolia. The Binance Agentic Wallet can be connected if you want the UI to show handle `bolin` from BNB Chain; it has no Sepolia ETH and is not the wallet for issuing or paying on this testnet.
 
