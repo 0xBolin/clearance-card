@@ -169,6 +169,13 @@ export const ClearanceDemo = () => {
 
   const remaining = issuedCard ? issuedCard.cap - issuedCard.spent : 0n;
   const overCapAmount = issuedCard ? issuedCard.cap - issuedCard.spent + 1n : 0n;
+  let payAmountWei = 0n;
+  try {
+    payAmountWei = parseEther(payAmount || "0");
+  } catch {
+    payAmountWei = 0n;
+  }
+  const payCovered = Boolean(issuedCard) && payAmountWei > 0n && remaining >= payAmountWei;
 
   const prepaidHours = prepaidMaxDuration ? Number(prepaidMaxDuration) / 3600 : 1;
   const prepaidCapEth = prepaidMaxCap ? formatEther(prepaidMaxCap) : "0.05";
@@ -292,7 +299,13 @@ export const ClearanceDemo = () => {
     }
     const check = await readCheck("checkPay", [ctx.cardId, ctx.address, to, amount, settlementId]);
     if (!check.allowed) {
-      show("err", check.reason);
+      const exhausted = check.reason === "Payment would exceed the card's spending cap";
+      show(
+        "err",
+        exhausted
+          ? `${check.reason}. This payment was not sent. Continue stays off until a payment has a transaction hash. Issue a new card, then pay again.`
+          : check.reason,
+      );
       return undefined;
     }
     setLock({ status: "pending", settlementId, reason: undefined });
@@ -718,6 +731,13 @@ export const ClearanceDemo = () => {
               Pay 0.01 ETH to Merchant A. The payment must stay inside the cap and on the allowed list. The transaction
               hash appears below. On Sepolia it opens on Etherscan. On the local chain it opens in the local explorer.
             </p>
+            {issuedCard && (
+              <p className={styles.fine}>
+                {formatEther(remaining)} ETH left of the {formatEther(issuedCard.cap)} ETH cap.
+                {!payCovered &&
+                  " This card cannot cover the payment. Continue stays off until a new card's payment has a transaction hash."}
+              </p>
+            )}
             <label className="form-control max-w-xs">
               <span className="label-text">Amount (ETH)</span>
               <input className="input input-bordered" value={payAmount} onChange={e => setPayAmount(e.target.value)} />
@@ -725,6 +745,18 @@ export const ClearanceDemo = () => {
             <button className="btn btn-primary w-fit" disabled={busy !== null || paymentLocked} onClick={cleanPay}>
               {busy === "pay" ? "Paying…" : "Pay Merchant A"}
             </button>
+            {issuedCard && !payCovered && (
+              <button
+                type="button"
+                className="btn btn-outline w-fit"
+                onClick={() => {
+                  setActive(1);
+                  window.scrollTo(0, 0);
+                }}
+              >
+                Back to issue a new card
+              </button>
+            )}
             {paidSnapshot && (
               <div className={`${styles.inset} text-sm space-y-2`}>
                 <div>
