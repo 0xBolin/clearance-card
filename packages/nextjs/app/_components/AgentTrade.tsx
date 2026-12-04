@@ -6,6 +6,7 @@ import { Address } from "@scaffold-ui/components";
 import { type Address as AddressType, type Hex, formatEther, keccak256, parseEther, stringToHex } from "viem";
 import { hardhat, sepolia } from "viem/chains";
 import { useAccount, usePublicClient } from "wagmi";
+import styles from "~~/app/_components/permit.module.css";
 import {
   useScaffoldContract,
   useScaffoldReadContract,
@@ -433,13 +434,13 @@ export const AgentTrade = ({ merchantAddress }: { merchantAddress: AddressType }
   const visibleTrace = trace ?? plan;
 
   return (
-    <section className="card bg-base-100 border border-base-300 shadow-sm">
-      <div className="card-body">
-        <h2 className="card-title">Agent trade</h2>
-        <div className="bg-base-200 rounded-lg p-4">
-          <div className="text-xs uppercase tracking-wide opacity-60">Agent</div>
-          <div className="text-2xl font-bold break-all">{agentName}</div>
-          <p className="mt-1 text-sm opacity-80">
+    <section className={`${styles.ticket} ${styles.ticketFeatured}`}>
+      <div>
+        <h2 className={styles.ticketTitle}>Agent trade</h2>
+        <div className={styles.actor} data-verified={identity.verified ? "yes" : "no"}>
+          <div className={styles.actorKicker}>Agent</div>
+          <div className={styles.actorName}>{agentName}</div>
+          <p className={styles.actorNote}>
             {identity.verified
               ? `${kindLabel(identity.kind, identity.label)} holds the clearance card and is the actor for this trade.`
               : "This wallet is unverified. The agent swap uses the same identity gate as issuing a verified card."}
@@ -458,10 +459,10 @@ export const AgentTrade = ({ merchantAddress }: { merchantAddress: AddressType }
               ? `This page is still pointed at the prior Clearance Card ${PRIOR_SEPOLIA_CLEARANCE_CARD}, which can pay Merchant A but cannot forward swap calldata. The quote is live. The swap is not sent until a new card is deployed and this address changes.`
               : "Anvil has no liquid Uniswap pool. The agent trace still runs, then settles 0.01 ETH to Merchant A through pay(). That fallback is a payment, not a swap."}
         </p>
-        <ol className="space-y-2 text-sm">
+        <ol className={styles.traceList}>
           {visibleTrace.map(line => (
-            <li key={line.label} className="bg-base-200 rounded-lg px-3 py-2">
-              <span className={line.tone === "err" ? "text-error font-semibold" : "font-semibold"}>{line.label}. </span>
+            <li key={line.label} className={styles.trace} data-tone={line.tone}>
+              <span className={styles.traceLabel}>{line.label}. </span>
               <span className="break-all">{line.detail}</span>
             </li>
           ))}
@@ -482,7 +483,7 @@ export const AgentTrade = ({ merchantAddress }: { merchantAddress: AddressType }
         </div>
         {notice && <div className="text-sm whitespace-pre-wrap break-words">{notice}</div>}
         {settlementHash && (
-          <div className="bg-base-200 rounded-lg p-4 text-sm space-y-1">
+          <div className={`${styles.inset} text-sm space-y-1`}>
             <div>
               Settlement hash: <HashLink hash={settlementHash} chainId={targetNetwork.id} isLocal={isLocalNetwork} />
             </div>
@@ -494,7 +495,7 @@ export const AgentTrade = ({ merchantAddress }: { merchantAddress: AddressType }
             )}
           </div>
         )}
-        <div className="text-xs opacity-60 break-all">
+        <div className={styles.fine}>
           SwapRouter02 {SEPOLIA_SWAP_ROUTER_02} · default pool fee 0.3% · USDC {SEPOLIA_USDC}
         </div>
       </div>

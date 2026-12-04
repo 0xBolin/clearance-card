@@ -7,6 +7,8 @@ import { type Address as AddressType, type Hex, formatEther, keccak256, parseEth
 import { hardhat, sepolia } from "viem/chains";
 import { useAccount, useEnsName } from "wagmi";
 import { AgentTrade } from "~~/app/_components/AgentTrade";
+import styles from "~~/app/_components/permit.module.css";
+import { permitFontClass } from "~~/app/_components/permitFonts";
 import {
   useScaffoldContract,
   useScaffoldReadContract,
@@ -434,19 +436,14 @@ export const ClearanceDemo = () => {
       }
     });
 
-  const stepClass = (state: string) => {
-    if (state === "done") return "step step-primary";
-    if (state === "blocked") return "step step-warning";
-    if (state === "ready") return "step step-neutral";
-    return "step";
-  };
+  const actorName = identity.verified ? identity.label || kindLabel(identity.kind, identity.label) : "Unverified";
 
   return (
-    <div className="flex flex-col items-center grow px-4 pt-8 pb-24 max-w-5xl mx-auto w-full">
-      <div className="text-center mb-8">
-        <p className="text-sm uppercase tracking-wide opacity-70 mb-1">ETHGlobal Agentic Markets</p>
-        <h1 className="text-4xl font-bold">Clearance Card</h1>
-        <p className="mt-3 max-w-2xl mx-auto opacity-80">
+    <div className={`${permitFontClass} ${styles.sheet} permit-root grow`}>
+      <div className={styles.masthead}>
+        <p className={styles.kicker}>ETHGlobal Agentic Markets</p>
+        <h1 className={styles.title}>Clearance Card</h1>
+        <p className={styles.lede}>
           An identity-gated settlement card. Unverified requests are refused or limited to a stricter prepaid lane. A
           registered ENS name or <code>.ai</code> Agent ID unlocks a card with a cap, a term, and an allowlist. A
           verified agent can settle a payment or, on Sepolia, swap through Uniswap under that card. Payments expose a
@@ -464,13 +461,16 @@ export const ClearanceDemo = () => {
           </span>
         </div>
       ) : (
-        <div className="flex flex-wrap items-center justify-center gap-3 mb-6 text-sm">
-          <span className="opacity-70">Connected</span>
-          <Address address={connectedAddress} chain={targetNetwork} />
-          <span className={`badge ${identity.verified ? "badge-success" : "badge-warning"}`}>
-            {identity.verified ? kindLabel(identity.kind, identity.label) : "Unverified"}
-          </span>
-          <span className="badge badge-outline">{targetNetwork.name}</span>
+        <div className={styles.holder} data-verified={identity.verified ? "yes" : "no"}>
+          <div className={styles.actorName}>{actorName}</div>
+          <div className={styles.holderMeta}>
+            <span className={styles.metaLabel}>Connected</span>
+            <Address address={connectedAddress} chain={targetNetwork} />
+            <span className={`badge ${identity.verified ? "badge-success" : "badge-warning"}`}>
+              {identity.verified ? kindLabel(identity.kind, identity.label) : "Unverified"}
+            </span>
+            <span className="badge badge-outline">{targetNetwork.name}</span>
+          </div>
         </div>
       )}
 
@@ -493,16 +493,17 @@ export const ClearanceDemo = () => {
         </div>
       )}
 
-      <ul className="steps steps-vertical lg:steps-horizontal w-full mb-8">
+      <ol className={styles.rail}>
         {steps.map(step => (
-          <li key={step.id} className={stepClass(step.state)}>
-            <div className="text-left max-w-xs">
-              <div className="font-semibold">{step.title}</div>
-              <div className="text-xs opacity-70 normal-case font-normal break-all">{step.detail}</div>
+          <li key={step.id} className={styles.railItem} data-state={step.state}>
+            <span className={styles.railNo}>{step.id}</span>
+            <div>
+              <div className={styles.railTitle}>{step.title}</div>
+              <div className={styles.railDetail}>{step.detail}</div>
             </div>
           </li>
         ))}
-      </ul>
+      </ol>
 
       {notice && (
         <div
@@ -512,10 +513,10 @@ export const ClearanceDemo = () => {
         </div>
       )}
 
-      <div className="grid gap-6 w-full">
-        <section className="card bg-base-100 border border-base-300 shadow-sm">
-          <div className="card-body">
-            <h2 className="card-title">1. Identity gate</h2>
+      <div className={styles.stack}>
+        <section className={styles.ticket}>
+          <div>
+            <h2 className={styles.ticketTitle}>1. Identity gate</h2>
             <p>
               Accounts start unverified (fail closed). On Anvil, a mock verifier lets you present an ENS name or a{" "}
               <code>.ai</code> Agent ID so the five-step walkthrough stays self-contained. On Sepolia, the card contract
@@ -525,7 +526,7 @@ export const ClearanceDemo = () => {
               Chain.
             </p>
             {connectedAddress && (
-              <div className="bg-base-200 rounded-lg p-4 text-sm space-y-2">
+              <div className={`${styles.inset} text-sm space-y-2`}>
                 <div>
                   <strong>BNB Chain live read</strong> (SPACE ID Agent ID{" "}
                   <code className="break-all">{SPACE_ID_AGENT_NFT}</code>). This is a browser <code>eth_call</code> to
@@ -611,9 +612,9 @@ export const ClearanceDemo = () => {
           </div>
         </section>
 
-        <section className="card bg-base-100 border border-base-300 shadow-sm">
-          <div className="card-body">
-            <h2 className="card-title">2. Issue a verified card</h2>
+        <section className={styles.ticket}>
+          <div>
+            <h2 className={styles.ticketTitle}>2. Issue a verified card</h2>
             <p>
               After an identity is presented, issue a card. The cap, expiry, and allowlist are stored and enforced
               onchain.
@@ -647,7 +648,7 @@ export const ClearanceDemo = () => {
               {busy === "issue" ? "Issuing…" : "Issue verified card and fund the cap"}
             </button>
             {issuedCard && cardId !== undefined && (
-              <div className="bg-base-200 rounded-lg p-4 text-sm space-y-1">
+              <div className={`${styles.inset} text-sm space-y-1`}>
                 <div>
                   <strong>Card #{cardId.toString()}</strong> · {laneLabel(issuedCard.lane)} ·{" "}
                   {issuedCard.identityLabel || "no identity label"}
@@ -666,9 +667,9 @@ export const ClearanceDemo = () => {
 
         <AgentTrade merchantAddress={merchantAddress} />
 
-        <section className="card bg-base-100 border border-base-300 shadow-sm">
-          <div className="card-body">
-            <h2 className="card-title">3. Clean payment</h2>
+        <section className={styles.ticket}>
+          <div>
+            <h2 className={styles.ticketTitle}>3. Clean payment</h2>
             <p>
               Pay Merchant A within the remaining cap. The settlement transaction hash is shown and is clickable: the
               local block explorer on Anvil, or Sepolia Etherscan on testnet.
@@ -681,7 +682,7 @@ export const ClearanceDemo = () => {
               {busy === "pay" ? "Paying…" : "Pay Merchant A"}
             </button>
             {lock.hash && (
-              <div className="bg-base-200 rounded-lg p-4 text-sm space-y-2">
+              <div className={`${styles.inset} text-sm space-y-2`}>
                 <div>
                   Settlement hash:{" "}
                   <SettlementHashLink hash={lock.hash} chainId={targetNetwork.id} isLocal={isLocalNetwork} />
@@ -692,9 +693,9 @@ export const ClearanceDemo = () => {
           </div>
         </section>
 
-        <section className="card bg-base-100 border border-base-300 shadow-sm">
-          <div className="card-body">
-            <h2 className="card-title">4. Over cap or unlisted payee</h2>
+        <section className={styles.ticket}>
+          <div>
+            <h2 className={styles.ticketTitle}>4. Over cap or unlisted payee</h2>
             <p>
               These paths call the contract&apos;s view check and show the refusal reason here. They do not send a
               payment when the policy rejects it.
@@ -724,9 +725,9 @@ export const ClearanceDemo = () => {
           </div>
         </section>
 
-        <section className="card bg-base-100 border border-base-300 shadow-sm">
-          <div className="card-body">
-            <h2 className="card-title">5. Retry without a settlement hash</h2>
+        <section className={styles.ticket}>
+          <div>
+            <h2 className={styles.ticketTitle}>5. Retry without a settlement hash</h2>
             <p>
               On Anvil, confirmation is immediate, so this step lets you hold a payment before it is submitted. On
               Sepolia, wait for the transaction to confirm to get a clickable explorer hash. While a payment has a
@@ -756,7 +757,7 @@ export const ClearanceDemo = () => {
               </button>
             </div>
             {(lock.settlementId || lock.reason) && (
-              <div className="bg-base-200 rounded-lg p-4 text-sm space-y-1">
+              <div className={`${styles.inset} text-sm space-y-1`}>
                 <div>Lock status: {lock.status}</div>
                 {lock.settlementId && <div className="break-all">Settlement id {lock.settlementId}</div>}
                 {lock.hash ? (
