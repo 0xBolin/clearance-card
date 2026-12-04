@@ -146,7 +146,8 @@ export const AgentTrade = ({
   }, [onOutcome, settlementHash, notice]);
 
   const readCheck = async (fn: "checkIssueVerified" | "checkPay" | "checkPayWithCall", args: unknown[]) => {
-    if (!deployedCard) throw new Error("ClearanceCard is not deployed. Did you run yarn deploy?");
+    if (!deployedCard)
+      throw new Error("No card contract on this network. On the local chain, run yarn deploy and reload.");
     const reader = deployedCard as unknown as { read: Record<string, (args: unknown[]) => Promise<unknown>> };
     const result = (await reader.read[fn](args)) as { allowed: boolean; reason: string } | [boolean, string];
     if (Array.isArray(result)) return { allowed: Boolean(result[0]), reason: String(result[1] ?? "") };
@@ -171,7 +172,7 @@ export const AgentTrade = ({
   };
 
   const requireHolder = () => {
-    if (!connectedAddress) throw new Error("Connect the agent wallet first.");
+    if (!connectedAddress) throw new Error("Connect a wallet first.");
     return connectedAddress;
   };
 
@@ -184,16 +185,14 @@ export const AgentTrade = ({
       BigInt(24 * 3600),
       allowlist,
     ]);
-    return check.reason || "Request rejected: no registered ENS name or .ai Agent ID";
+    return check.reason || "This wallet has no verified name, so a verified card is refused.";
   };
 
   const quoteSwap = async (amount: bigint): Promise<SwapQuote> => {
-    if (!publicClient) throw new Error("Sepolia RPC is not configured, so a quote cannot be fetched.");
+    if (!publicClient) throw new Error("Sepolia is not connected, so a price cannot be fetched.");
     const quote = await quoteBestWethToUsdc(publicClient, amount);
     if (!quote) {
-      throw new Error(
-        "Uniswap QuoterV2 returned no WETH/USDC output on Sepolia. No swap was sent and no price was invented.",
-      );
+      throw new Error("Uniswap returned no USDC amount for this swap. No swap was sent, and no price was made up.");
     }
     return quote;
   };
@@ -226,18 +225,18 @@ export const AgentTrade = ({
       }
       lines.push({
         label: "1. Identity",
-        detail: `${agentName} passed the card verifier (${kindLabel(identity.kind, identity.label)}).`,
+        detail: `${agentName} is verified (${kindLabel(identity.kind, identity.label)}).`,
         tone: "ok",
       });
 
       if (cardId === undefined || !issuedCard) {
         lines.push({
           label: "2. Card",
-          detail: "No card yet. Issue a verified card before the agent trades.",
+          detail: "No card yet. Issue a verified card before this trade.",
           tone: "err",
         });
         showLines();
-        setNotice("Issue a verified card before the agent trades.");
+        setNotice("Issue a verified card before this trade.");
         return;
       }
 
@@ -246,19 +245,19 @@ export const AgentTrade = ({
       const remaining = issuedCard.cap - issuedCard.spent;
       lines.push({
         label: "2. Card",
-        detail: `Card #${cardId.toString()} · ${laneLabel(issuedCard.lane)} · remaining ${formatEther(remaining)} ETH · expires ${formatExpiry(issuedCard.expiry)} · router ${routerOnCard ? "allowlisted" : "not allowlisted"}.`,
+        detail: `Card #${cardId.toString()} · ${laneLabel(issuedCard.lane)} · ${formatEther(remaining)} ETH left · expires ${formatExpiry(issuedCard.expiry)} · router ${routerOnCard ? "allowed" : "not allowed"}.`,
         tone: "ok",
       });
 
       if (!isSepolia) {
         lines.push({
           label: "3. Quote",
-          detail: "Anvil has no Uniswap pool. This step does not invent a swap price.",
+          detail: "There is no Uniswap pool on this chain. No price is invented.",
           tone: "info",
         });
         lines.push({
           label: "4. Propose",
-          detail: `${agentName} falls back to a clearance payment of ${DEFAULT_SWAP_ETH} ETH to Merchant A. This is not a swap.`,
+          detail: `${agentName} will pay ${DEFAULT_SWAP_ETH} ETH to Merchant A instead. This is not a swap.`,
           tone: "info",
         });
         const check = await readCheck("checkPay", [cardId, holder, merchantAddress, amount, nextId]);
@@ -270,24 +269,24 @@ export const AgentTrade = ({
         }
         lines.push({
           label: "5. Sign",
-          detail: `Waiting for ${agentName} to sign pay() to Merchant A.`,
+          detail: `Waiting for ${agentName} to sign the payment to Merchant A.`,
           tone: "wait",
         });
         showLines();
         const hash = await writeCard({ functionName: "pay", args: [cardId, merchantAddress, amount, nextId] });
         await refresh();
-        if (!hash) throw new Error("The wallet returned no settlement hash.");
+        if (!hash) throw new Error("The wallet returned no transaction hash.");
         setSettlementId(nextId);
         setSettlementHash(hash);
         setReceivedLabel(undefined);
         lines.push({
-          label: "6. Settlement",
-          detail: `Payment fallback settled. Hash ${hash}. Settlement id ${nextId}.`,
+          label: "6. Result",
+          detail: `Payment sent to Merchant A. Transaction hash ${hash}. Settlement id ${nextId}.`,
           tone: "ok",
         });
         showLines();
         setNotice(
-          `${agentName} settled ${DEFAULT_SWAP_ETH} ETH to Merchant A. Anvil has no liquid Uniswap pool, so this was not a swap.`,
+          `${agentName} paid ${DEFAULT_SWAP_ETH} ETH to Merchant A. There is no Uniswap pool on this chain, so this was a payment, not a swap.`,
         );
         return;
       }
@@ -295,25 +294,23 @@ export const AgentTrade = ({
       const quote = await quoteSwap(amount);
       lines.push({
         label: "3. Quote",
-        detail: `${DEFAULT_SWAP_ETH} ETH → ${formatUsdc(quote.amountOut)} on the ${quote.fee / 10_000}% WETH/USDC pool ${quote.pool}. Minimum accepted ${formatUsdc(quote.amountOutMinimum)} (5% slippage).`,
+        detail: `${DEFAULT_SWAP_ETH} ETH for ${formatUsdc(quote.amountOut)} USDC. Pool fee ${quote.fee / 10_000}%. At least ${formatUsdc(quote.amountOutMinimum)} (5% slippage). Pool ${quote.pool}.`,
         tone: "ok",
       });
       lines.push({
         label: "4. Propose",
-        detail: `${agentName} proposes: swap ${DEFAULT_SWAP_ETH} ETH for USDC.`,
+        detail: `${agentName} proposes a swap of ${DEFAULT_SWAP_ETH} ETH for USDC.`,
         tone: "ok",
       });
 
       if (priorCard) {
         lines.push({
           label: "5. Sign",
-          detail: `Refused to broadcast. Sepolia Clearance Card ${PRIOR_SEPOLIA_CLEARANCE_CARD} is the prior deployment: pay() sends ETH and cannot forward swap calldata. Deploy DeployClearanceCardSepolia.s.sol, record the new address, then issue a card that allowlists SwapRouter02. No swap was sent.`,
+          detail: "Swap not sent. This card can pay Merchant A. It cannot forward the swap.",
           tone: "err",
         });
         showLines();
-        setNotice(
-          "The live Sepolia card is the prior pay()-only deployment. The quote above is real. The swap was not broadcast.",
-        );
+        setNotice("This card can pay, but it cannot forward a swap. The price above is real. The swap was not sent.");
         return;
       }
 
@@ -327,7 +324,7 @@ export const AgentTrade = ({
       }
       lines.push({
         label: "5. Sign",
-        detail: `Waiting for ${agentName} to sign payWithCall to SwapRouter02.`,
+        detail: `Waiting for ${agentName} to sign the swap.`,
         tone: "wait",
       });
       showLines();
@@ -338,15 +335,15 @@ export const AgentTrade = ({
         args: [cardId, swap.to, amount, nextId, swap.data],
       });
       await refresh();
-      if (!hash) throw new Error("The wallet returned no settlement hash.");
+      if (!hash) throw new Error("The wallet returned no transaction hash.");
       const after = await usdcBalance(holder);
       const received = after > before ? after - before : 0n;
       setSettlementId(nextId);
       setSettlementHash(hash);
       setReceivedLabel(formatUsdc(received));
       lines.push({
-        label: "6. Settlement",
-        detail: `Swap settled. Received ${formatUsdc(received)}. Hash ${hash}. Settlement id ${nextId}.`,
+        label: "6. Result",
+        detail: `Swap finished. Received ${formatUsdc(received)}. Transaction hash ${hash}. Settlement id ${nextId}.`,
         tone: "ok",
       });
       showLines();
@@ -395,11 +392,11 @@ export const AgentTrade = ({
       const check = canRoute
         ? await readCheck("checkPayWithCall", [cardId, holder, SEPOLIA_UNIVERSAL_ROUTER, amount, id, "0x01"])
         : await readCheck("checkPay", [cardId, holder, SEPOLIA_UNIVERSAL_ROUTER, amount, id]);
-      const reason = check.reason || "Payee is not on this card's allowlist";
+      const reason = check.reason || "This address is not on the card's payee list";
       setTrace([
         {
-          label: "Router not allowlisted",
-          detail: `${agentName} tried Universal Router ${SEPOLIA_UNIVERSAL_ROUTER}. ${reason}`,
+          label: "Payee not allowed",
+          detail: `${agentName} tried ${SEPOLIA_UNIVERSAL_ROUTER}. That address is not on this card's list. ${reason}`,
           tone: "err",
         },
       ]);
@@ -411,39 +408,43 @@ export const AgentTrade = ({
       const holder = requireHolder();
       if (cardId === undefined || !issuedCard) throw new Error("Issue a card first.");
       if (!settlementId || !settlementHash) {
-        throw new Error("Complete an agent settlement first so there is an id to replay.");
+        throw new Error("Finish the trade first. Replay needs its transaction hash.");
       }
       const amount = parseEther(DEFAULT_SWAP_ETH);
       const target = canRoute ? SEPOLIA_SWAP_ROUTER_02 : merchantAddress;
       const check = canRoute
         ? await readCheck("checkPayWithCall", [cardId, holder, target, amount, settlementId, "0x01"])
         : await readCheck("checkPay", [cardId, holder, target, amount, settlementId]);
-      const reason = check.reason || "This settlement id was already used; refusing a duplicate debit";
+      const reason = check.reason || "This payment was already used. The card will not charge it again.";
       setTrace([{ label: "Replay", detail: `${agentName}: ${reason}`, tone: "err" }]);
       setNotice(reason);
     });
 
   const plan: TraceLine[] = [
-    { label: "1. Identity", detail: `Check ${agentName} on the card verifier.`, tone: "info" },
-    { label: "2. Card", detail: "Check cap, expiry, and the allowlist.", tone: "info" },
+    { label: "1. Identity", detail: `Check the name for ${agentName}.`, tone: "info" },
+    { label: "2. Card", detail: "Check the cap, the expiry, and who can be paid.", tone: "info" },
     {
       label: "3. Quote",
       detail: isSepolia
-        ? "Fetch a live Uniswap v3 quote: 0.01 ETH for USDC."
-        : "Anvil has no Uniswap pool. No quote is invented.",
+        ? "Get a live Uniswap price: 0.01 ETH for USDC."
+        : "There is no Uniswap pool on this chain. No price is invented.",
       tone: "info",
     },
     {
       label: "4. Propose",
       detail: canRoute
-        ? `${agentName} proposes: swap ${DEFAULT_SWAP_ETH} ETH for USDC.`
+        ? `${agentName} proposes a swap of ${DEFAULT_SWAP_ETH} ETH for USDC.`
         : isSepolia
-          ? `${agentName} can quote the pool. The prior card cannot send the swap.`
+          ? `${agentName} can read the pool price. This card cannot send the swap.`
           : `${agentName} proposes a ${DEFAULT_SWAP_ETH} ETH payment to Merchant A.`,
       tone: "info",
     },
-    { label: "5. Sign", detail: `Wait for ${agentName}'s connected wallet to sign.`, tone: "wait" },
-    { label: "6. Settlement", detail: "Show the settlement hash. Sepolia hashes open on Etherscan.", tone: "info" },
+    { label: "5. Sign", detail: `Wait for ${agentName} to sign with the connected wallet.`, tone: "wait" },
+    {
+      label: "6. Result",
+      detail: "Show the transaction hash. On Sepolia it opens on Etherscan.",
+      tone: "info",
+    },
   ];
   const visibleTrace = trace ?? plan;
 
@@ -456,8 +457,8 @@ export const AgentTrade = ({
           <div className={styles.actorName}>{agentName}</div>
           <p className={styles.actorNote}>
             {identity.verified
-              ? `${kindLabel(identity.kind, identity.label)} holds the clearance card and is the actor for this trade.`
-              : "This wallet is unverified. The agent swap uses the same identity gate as issuing a verified card."}
+              ? `${kindLabel(identity.kind, identity.label)} is the name for this trade.`
+              : "This wallet is not verified. The trade uses the same check as issuing a verified card."}
             {connectedAddress ? (
               <>
                 {" "}
@@ -468,10 +469,10 @@ export const AgentTrade = ({
         </div>
         <p className="text-sm">
           {canRoute
-            ? "A verified card on the updated Sepolia deployment allowlists Merchant A and Uniswap SwapRouter02. The agent swaps 0.01 ETH for USDC. USDC is paid to the agent wallet. Prepaid cards stay single-payee and cannot name the router."
+            ? "Run the agent to swap 0.01 ETH for USDC on Sepolia, under this card. USDC goes to the agent wallet. The card allows Merchant A and the Uniswap router. A prepaid card allows only one payee, so it cannot add the router."
             : isSepolia
-              ? `This page is still pointed at the prior Clearance Card ${PRIOR_SEPOLIA_CLEARANCE_CARD}, which can pay Merchant A but cannot forward swap calldata. The quote is live. The swap is not sent until a new card is deployed and this address changes.`
-              : "Anvil has no liquid Uniswap pool. The agent trace still runs, then settles 0.01 ETH to Merchant A through pay(). That fallback is a payment, not a swap."}
+              ? "This Sepolia card can pay Merchant A. It cannot forward a swap. The price quote is live. The swap is not sent."
+              : "There is no Uniswap pool on the local chain. The agent pays 0.01 ETH to Merchant A. That is a payment, not a swap."}
         </p>
         <ol className={styles.traceList}>
           {visibleTrace.map(line => (
@@ -499,7 +500,7 @@ export const AgentTrade = ({
         {settlementHash && (
           <div className={`${styles.inset} text-sm space-y-1`}>
             <div>
-              Settlement hash: <HashLink hash={settlementHash} chainId={targetNetwork.id} isLocal={isLocalNetwork} />
+              Transaction hash: <HashLink hash={settlementHash} chainId={targetNetwork.id} isLocal={isLocalNetwork} />
             </div>
             {settlementId && <div className="break-all opacity-70">Settlement id {settlementId}</div>}
             {receivedLabel && (
@@ -510,7 +511,8 @@ export const AgentTrade = ({
           </div>
         )}
         <div className={styles.fine}>
-          SwapRouter02 {SEPOLIA_SWAP_ROUTER_02} · default pool fee 0.3% · USDC {SEPOLIA_USDC}
+          Swap router {SEPOLIA_SWAP_ROUTER_02}. Pool fee 0.3%. USDC {SEPOLIA_USDC}.
+          {priorCard ? ` Earlier card ${PRIOR_SEPOLIA_CLEARANCE_CARD} can pay, but it cannot forward a swap.` : ""}
         </div>
       </div>
     </section>

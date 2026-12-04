@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { usePathname } from "next/navigation";
 import { RainbowKitProvider, darkTheme, lightTheme } from "@rainbow-me/rainbowkit";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AppProgressBar as ProgressBar } from "next-nprogress-bar";
@@ -14,15 +13,12 @@ import { BlockieAvatar } from "~~/components/scaffold-eth";
 import { wagmiConfig } from "~~/services/web3/wagmiConfig";
 
 const ScaffoldEthApp = ({ children }: { children: React.ReactNode }) => {
-  const pathname = usePathname();
-  const specimen = pathname === "/showcase";
-
   return (
     <>
       <div className={`flex flex-col min-h-screen `}>
-        {!specimen && <Header />}
+        <Header />
         <main className="relative flex flex-col flex-1">{children}</main>
-        {!specimen && <Footer />}
+        <Footer />
       </div>
       <Toaster />
     </>

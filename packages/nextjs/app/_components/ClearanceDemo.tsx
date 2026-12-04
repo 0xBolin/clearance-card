@@ -191,19 +191,20 @@ export const ClearanceDemo = () => {
 
   const setIdentity = (kind: number, label: string, key: Busy) =>
     run(key, async () => {
-      if (!connectedAddress) throw new Error("Connect a wallet first (Burner Wallet is fine on Anvil).");
+      if (!connectedAddress) throw new Error("Connect a wallet first. On the local chain, a Burner Wallet is enough.");
       await writeVerifier({ functionName: "setOwnIdentity", args: [kind, label] });
       await refresh();
       show(
         "ok",
         kind === IdentityKind.None
-          ? "Identity cleared. This account is unverified; verified-lane issuance will be rejected."
-          : `Presented ${kindLabel(kind, label)}. You can now issue a verified card.`,
+          ? "Name cleared. This wallet is unverified. A verified card will be refused."
+          : `Name set to ${kindLabel(kind, label)}. You can issue a verified card.`,
       );
     });
 
   const readCheck = async (fn: "checkIssueVerified" | "checkOpenPrepaid" | "checkPay", args: unknown[]) => {
-    if (!clearance) throw new Error("ClearanceCard is not deployed. Did you run yarn deploy?");
+    if (!clearance)
+      throw new Error("No card contract on this network. On the local chain, run yarn deploy and reload.");
     const result = (await (clearance as any).read[fn](args)) as
       { allowed: boolean; reason: string } | [boolean, string];
     if (Array.isArray(result)) return { allowed: Boolean(result[0]), reason: String(result[1] ?? "") };
@@ -222,7 +223,7 @@ export const ClearanceDemo = () => {
         show("err", check.reason);
         return;
       }
-      show("info", "Unexpected: the contract would allow a verified card for this account.");
+      show("info", "Unexpected result: this wallet would be allowed to issue a verified card.");
     });
 
   const issueVerified = () =>
@@ -242,13 +243,15 @@ export const ClearanceDemo = () => {
         value: cap,
       });
       await refresh();
-      show("ok", "Verified card issued. Cap, term, and allowlist are now enforced onchain.");
+      show("ok", "Verified card issued. The cap, the expiry, and the allowed payees are saved on the card.");
     });
 
   const openPrepaid = () =>
     run("prepaid", async () => {
       if (!connectedAddress) throw new Error("Connect a wallet first.");
-      if (!prepaidMaxCap || !prepaidMaxDuration) throw new Error("Prepaid limits have not loaded yet.");
+      if (!prepaidMaxCap || !prepaidMaxDuration) {
+        throw new Error("Prepaid limits are still loading. Try again in a moment.");
+      }
       const check = await readCheck("checkOpenPrepaid", [
         connectedAddress,
         prepaidMaxCap,
@@ -268,7 +271,7 @@ export const ClearanceDemo = () => {
       await refresh();
       show(
         "ok",
-        `Stricter prepaid card opened: cap ${prepaidCapEth} ETH, term ${prepaidHours} hour, single allowlisted payee, fully funded.`,
+        `Prepaid card opened. Cap ${prepaidCapEth} ETH. Expiry ${prepaidHours} hour. One allowed payee. Funded in full.`,
       );
     });
 
@@ -281,7 +284,7 @@ export const ClearanceDemo = () => {
   const sendPay = async (to: AddressType, amount: bigint, settlementId: Hex) => {
     const ctx = requireCard();
     if (paymentLocked && lock.settlementId && settlementId !== lock.settlementId) {
-      const text = "No settlement hash yet — a second payment is blocked to prevent a double charge.";
+      const text = "No transaction hash yet. A second payment stays blocked so the card is not charged twice.";
       setLock(current => ({ ...current, reason: text }));
       show("err", text);
       return undefined;
@@ -296,10 +299,14 @@ export const ClearanceDemo = () => {
     await refresh();
     if (hash) {
       setLock({ status: "confirmed", settlementId, hash });
-      show("ok", `Payment settled. Settlement hash ${hash}`);
+      show("ok", `Payment sent. Transaction hash ${hash}`);
       return hash;
     }
-    setLock({ status: "failed", settlementId, reason: "The transaction was submitted but no hash was returned." });
+    setLock({
+      status: "failed",
+      settlementId,
+      reason: "The transaction was sent, but the wallet did not return a hash.",
+    });
     return undefined;
   };
 
@@ -315,7 +322,7 @@ export const ClearanceDemo = () => {
   const refuseOverCap = () =>
     run("overCap", async () => {
       const ctx = requireCard();
-      if (overCapAmount === 0n) throw new Error("The card has no cap to overflow; issue a fresh card.");
+      if (overCapAmount === 0n) throw new Error("This card has no cap left to exceed. Issue a new card.");
       const settlementId = newSettlementId(ctx.cardId, ctx.address);
       const check = await readCheck("checkPay", [
         ctx.cardId,
@@ -338,7 +345,7 @@ export const ClearanceDemo = () => {
       const amount = parseEther("0.001");
       const settlementId = newSettlementId(ctx.cardId, ctx.address);
       const check = await readCheck("checkPay", [ctx.cardId, ctx.address, unlistedAddress, amount, settlementId]);
-      const reason = check.reason || "Payee is not on this card's allowlist";
+      const reason = check.reason || "This address is not on the card's payee list";
       setPolicyReason(reason);
       show("err", reason);
       if (check.allowed) {
@@ -351,14 +358,13 @@ export const ClearanceDemo = () => {
     try {
       const ctx = requireCard();
       if (paymentLocked) {
-        const text = "No settlement hash yet — a second payment is blocked to prevent a double charge.";
+        const text = "No transaction hash yet. A second payment stays blocked so the card is not charged twice.";
         setLock(current => ({ ...current, reason: text }));
         show("err", text);
         return;
       }
       const settlementId = newSettlementId(ctx.cardId, ctx.address);
-      const text =
-        "Payment is held with a settlement id but no settlement hash yet. Retry is blocked until this payment confirms.";
+      const text = "This payment is held. It has no transaction hash yet. Retry stays refused until you submit it.";
       setLock({ status: "held", settlementId, reason: text });
       show("info", text);
     } catch (error) {
@@ -369,19 +375,22 @@ export const ClearanceDemo = () => {
   const retryWithoutHash = () => {
     setRetrySeen(true);
     if (lock.status === "held" || lock.status === "pending" || !lock.hash) {
-      const text = "No settlement hash yet — a second payment is blocked to prevent a double charge.";
+      const text = "No transaction hash yet. A second payment stays blocked so the card is not charged twice.";
       setLock(current => ({ ...current, reason: text }));
       show("err", text);
       return;
     }
-    show("info", "There is already a settlement hash. Use “Replay the same settlement id” to see the onchain refusal.");
+    show(
+      "info",
+      "This payment already has a transaction hash. Choose “Replay the same settlement id” to see the card refuse it.",
+    );
   };
 
   const confirmHeld = () =>
     run("confirmHeld", async () => {
       requireCard();
       if (lock.status !== "held" || !lock.settlementId) {
-        throw new Error("Hold a payment first so there is a settlement id waiting for a hash.");
+        throw new Error("Hold a payment first. Submit needs a payment that is still waiting for a hash.");
       }
       const amount = parseEther(payAmount || "0");
       await sendPay(merchantAddress, amount, lock.settlementId);
@@ -392,11 +401,11 @@ export const ClearanceDemo = () => {
       setRetrySeen(true);
       const ctx = requireCard();
       if (!lock.settlementId || !lock.hash) {
-        throw new Error("Confirm a payment first so there is a settlement hash to replay.");
+        throw new Error("Submit the payment first. Replay needs a transaction hash.");
       }
       const amount = parseEther(payAmount || "0");
       const check = await readCheck("checkPay", [ctx.cardId, ctx.address, merchantAddress, amount, lock.settlementId]);
-      show("err", check.reason || "This settlement id was already used; refusing a duplicate debit");
+      show("err", check.reason || "This payment was already used. The card will not charge it again.");
       if (check.allowed) {
         await writeCard({
           functionName: "pay",
@@ -419,15 +428,15 @@ export const ClearanceDemo = () => {
     retrySeen,
   ];
   const rail = [
-    { title: "Identity gate", result: identityResult },
+    { title: "Identity", result: identityResult },
     { title: "Issue a card", result: issuedCard && cardId !== undefined ? `Card #${cardId.toString()}` : "" },
     {
       title: "Agent trade",
       result: agentOutcome?.hash ? shortHash(agentOutcome.hash) : (agentOutcome?.summary ?? ""),
     },
-    { title: "Clean payment", result: paidSnapshot ? shortHash(paidSnapshot.hash) : "" },
-    { title: "Policy refusals", result: policyReason ?? "" },
-    { title: "No hash, no retry", result: retrySeen ? lock.reason || "No settlement hash yet" : "" },
+    { title: "Payment", result: paidSnapshot ? shortHash(paidSnapshot.hash) : "" },
+    { title: "Refusals", result: policyReason ?? "" },
+    { title: "Retry", result: retrySeen ? lock.reason || "No transaction hash yet" : "" },
   ];
   const goNext = () => {
     if (!stepDone[active]) return;
@@ -443,11 +452,10 @@ export const ClearanceDemo = () => {
         <p className={styles.kicker}>ETHGlobal Agentic Markets</p>
         <h1 className={styles.title}>Clearance Card</h1>
         <p className={styles.lede}>
-          An identity-gated settlement card. Unverified requests are refused or limited to a stricter prepaid lane. A
-          registered ENS name or <code>.ai</code> Agent ID unlocks a card with a cap, a term, and an allowlist. A
-          verified agent can settle a payment or, on Sepolia, swap through Uniswap under that card. Payments expose a
-          clickable settlement hash; over-cap, unlisted, and unconfirmed retries are rejected with the reason on this
-          page.
+          This is a spending card for an agent. A verified name can open a card with a spending cap, an expiry, and a
+          list of allowed payees. That name is a primary ENS name, such as <code>bolin.eth</code>, or a <code>.ai</code>{" "}
+          Agent ID. On Sepolia, a verified agent can also swap through Uniswap under the card. If a payment is over the
+          cap, off the list, or retried before it has a transaction hash, this page shows the reason.
         </p>
       </div>
 
@@ -455,8 +463,8 @@ export const ClearanceDemo = () => {
         <div className="alert alert-info mb-6">
           <span>
             Connect a wallet to start. For the Sepolia demo, switch the wallet to <strong>Ethereum Sepolia</strong> and
-            connect the account that already has primary name <code>bolin.eth</code>. On the local Anvil chain, use
-            Connect Wallet → Burner Wallet, then the faucet if needed.
+            connect the account whose primary name is <code>bolin.eth</code>. On the local Anvil chain, use Connect
+            Wallet → Burner Wallet, then the faucet if the account needs ETH.
           </span>
         </div>
       ) : (
@@ -472,8 +480,7 @@ export const ClearanceDemo = () => {
       {connectedAddress && !isLocalNetwork && chain && chain.id !== sepolia.id && (
         <div className="alert alert-warning mb-6">
           <span>
-            This wallet is not on Ethereum Sepolia. Switch the network in your wallet (or the RainbowKit network picker)
-            to talk to the deployed Clearance Card.
+            This wallet is not on Ethereum Sepolia. Switch to Ethereum Sepolia in the wallet to use the deployed card.
           </span>
         </div>
       )}
@@ -481,9 +488,9 @@ export const ClearanceDemo = () => {
       {isSepolia && (
         <div className="alert alert-info mb-6 text-sm">
           <span>
-            Sepolia Clearance Card <code className="break-all">{SEPOLIA_CLEARANCE_CARD}</code>. Merchant A is the
-            project deployer <code className="break-all">{merchantAddress}</code>. A verified card funds its cap up
-            front (demo default 0.1 ETH, plus a little gas). A clean payment default is 0.01 ETH to Merchant A.
+            Sepolia card <code className="break-all">{SEPOLIA_CLEARANCE_CARD}</code>. Merchant A{" "}
+            <code className="break-all">{merchantAddress}</code>. A verified card is funded when it is issued (demo
+            default 0.1 ETH, plus a little gas). A normal payment is 0.01 ETH to Merchant A.
           </span>
         </div>
       )}
@@ -520,43 +527,45 @@ export const ClearanceDemo = () => {
       <div className={styles.stack}>
         <section className={styles.ticket} hidden={active !== 0}>
           <div>
-            <h2 className={styles.ticketTitle}>1. Identity gate</h2>
+            <h2 className={styles.ticketTitle}>1. Identity</h2>
             <p>
-              Accounts start unverified (fail closed). On Anvil, a mock verifier lets you present an ENS name or a{" "}
-              <code>.ai</code> Agent ID so this walkthrough stays self-contained. On Sepolia, the card contract reads
-              ENS through the official Universal Resolver <code className="break-all">{ENS_UNIVERSAL_RESOLVER}</code>{" "}
-              (reverse record plus a matching forward resolution — the same upgradeable proxy the official ENS App
-              uses). It cannot <code>eth_call</code> BNB Chain.
+              This wallet starts unverified. On Sepolia, a primary ENS name can unlock a verified card. The{" "}
+              <code>.ai</code> handle from BNB Chain is a live read only. That read does not by itself unlock a Sepolia
+              verified card.
             </p>
+            {isLocalNetwork && (
+              <p className="text-sm opacity-80">
+                On the local chain, present a sample ENS name or a <code>.ai</code> Agent ID so the next steps can run.
+              </p>
+            )}
             {connectedAddress && (
               <div className={`${styles.inset} text-sm space-y-2`}>
                 <div>
-                  <strong>BNB Chain live read</strong> (SPACE ID Agent ID{" "}
-                  <code className="break-all">{SPACE_ID_AGENT_NFT}</code>). This is a browser <code>eth_call</code> to
-                  BNB Chain, not a Sepolia contract read and not a bridge.
+                  <strong>BNB Chain Agent ID</strong> <code className="break-all">{SPACE_ID_AGENT_NFT}</code>. This is a
+                  live read in the browser. It is not a bridge.
                 </div>
                 {liveAgent.loading ? (
                   <div>Checking BNB Chain…</div>
                 ) : liveAgent.error ? (
-                  <div className="text-error">Could not read SPACE ID: {liveAgent.error}</div>
+                  <div className="text-error">Could not read the BNB Chain Agent ID: {liveAgent.error}</div>
                 ) : liveAgent.handle ? (
                   <div>
-                    Handle on this address: <strong>{liveAgent.handle}</strong>. The Sepolia card will not see this
-                    unless the issuer writes an Agent ID attestation.
+                    Handle on this address: <strong>{liveAgent.handle}</strong>. This read does not unlock a Sepolia
+                    verified card.
                   </div>
                 ) : (
-                  <div>No SPACE ID Agent ID on this connected address.</div>
+                  <div>This address has no .ai Agent ID on BNB Chain.</div>
                 )}
                 {!isLocalNetwork && (
                   <div>
-                    <strong>RPC / Universal Resolver ENS</strong> (informational, may use the connected chain&apos;s
-                    RPC):{" "}
-                    {rpcEnsLoading ? "Looking up…" : rpcEnsName ? String(rpcEnsName) : "No primary name returned."}{" "}
-                    Issuance uses the onchain Universal Resolver verifier, not this RPC lookup alone.
+                    <strong>ENS lookup on the connected network:</strong>{" "}
+                    {rpcEnsLoading ? "Looking up…" : rpcEnsName ? String(rpcEnsName) : "No primary name returned."} The
+                    card checks the name on Sepolia. This lookup alone does not issue the card. Resolver{" "}
+                    <code className="break-all">{ENS_UNIVERSAL_RESOLVER}</code>.
                   </div>
                 )}
                 <div>
-                  <strong>Card verifier (this chain)</strong>:{" "}
+                  <strong>Name on this card:</strong>{" "}
                   {identity.verified ? kindLabel(identity.kind, identity.label) : "Unverified"}
                 </div>
               </div>
@@ -595,19 +604,18 @@ export const ClearanceDemo = () => {
             )}
             {!isLocalNetwork && (
               <p className="text-sm opacity-80">
-                Mock identity buttons are hidden on Sepolia. Register a primary ENS name at{" "}
+                On Sepolia, register a primary ENS name at{" "}
                 <a className="link" href="https://sepolia.app.ens.domains/" target="_blank" rel="noreferrer">
                   sepolia.app.ens.domains
-                </a>{" "}
-                (needs Sepolia ETH for gas and MockUSDC for the fee; mint MockUSDC from the registrar docs). Then set
-                that name as your primary name so the Universal Resolver reverse record forward-resolves to your wallet.
-                Agent ID issuance on Sepolia requires an issuer attestation; the live BNB Chain handle above is shown
-                honestly as a read-only check.
+                </a>
+                , then set it as this wallet&apos;s primary name. You need Sepolia ETH for gas, and MockUSDC for the
+                fee. A <code>.ai</code> Agent ID on Sepolia needs a separate issuer record. The BNB Chain handle above
+                is only a live read.
               </p>
             )}
             <p className="text-sm opacity-80">
-              Unverified prepaid path (if you skip identity): max cap {prepaidCapEth} ETH, max term {prepaidHours} hour,
-              a single allowlisted payee, and the cap must be fully funded up front.
+              If you skip a verified name, you can open a prepaid card. The cap is at most {prepaidCapEth} ETH. The
+              expiry is at most {prepaidHours} hour. Only one payee is allowed. The cap must be funded up front.
             </p>
             <button className="btn btn-sm btn-outline w-fit" disabled={busy !== null} onClick={openPrepaid}>
               {busy === "prepaid" ? "Opening…" : "Open a stricter prepaid card"}
@@ -617,11 +625,8 @@ export const ClearanceDemo = () => {
 
         <section className={styles.ticket} hidden={active !== 1}>
           <div>
-            <h2 className={styles.ticketTitle}>2. Issue a verified card</h2>
-            <p>
-              After an identity is presented, issue a card. The cap, expiry, and allowlist are stored and enforced
-              onchain.
-            </p>
+            <h2 className={styles.ticketTitle}>2. Issue a card</h2>
+            <p>Issue a verified card. Fund the spending cap. Choose who can be paid.</p>
             <div className="grid sm:grid-cols-2 gap-3">
               <label className="form-control">
                 <span className="label-text">Cap (ETH)</span>
@@ -638,11 +643,11 @@ export const ClearanceDemo = () => {
             </div>
             <div className="text-sm space-y-1">
               <div>
-                Allowlisted payee (Merchant A): <Address address={merchantAddress} chain={targetNetwork} />
+                Allowed payee (Merchant A): <Address address={merchantAddress} chain={targetNetwork} />
               </div>
               {verifiedAllowlist(targetNetwork.id, clearance?.address, merchantAddress).length > 1 && (
                 <div>
-                  Also allowlisted for the agent swap (Uniswap SwapRouter02):{" "}
+                  Also allowed for the swap (Uniswap router):{" "}
                   <Address address={SEPOLIA_SWAP_ROUTER_02} chain={targetNetwork} />
                 </div>
               )}
@@ -674,10 +679,10 @@ export const ClearanceDemo = () => {
 
         <section className={styles.ticket} hidden={active !== 3}>
           <div>
-            <h2 className={styles.ticketTitle}>4. Clean payment</h2>
+            <h2 className={styles.ticketTitle}>4. Payment</h2>
             <p>
-              Pay Merchant A within the remaining cap. The settlement transaction hash is shown and is clickable: the
-              local block explorer on Anvil, or Sepolia Etherscan on testnet.
+              Pay 0.01 ETH to Merchant A. The payment must stay inside the cap and on the allowed list. The transaction
+              hash appears below. On Sepolia it opens on Etherscan. On the local chain it opens in the local explorer.
             </p>
             <label className="form-control max-w-xs">
               <span className="label-text">Amount (ETH)</span>
@@ -689,7 +694,7 @@ export const ClearanceDemo = () => {
             {paidSnapshot && (
               <div className={`${styles.inset} text-sm space-y-2`}>
                 <div>
-                  Settlement hash:{" "}
+                  Transaction hash:{" "}
                   <SettlementHashLink hash={paidSnapshot.hash} chainId={targetNetwork.id} isLocal={isLocalNetwork} />
                 </div>
                 {paidSnapshot.settlementId && (
@@ -702,10 +707,10 @@ export const ClearanceDemo = () => {
 
         <section className={styles.ticket} hidden={active !== 4}>
           <div>
-            <h2 className={styles.ticketTitle}>5. Over cap or unlisted payee</h2>
+            <h2 className={styles.ticketTitle}>5. Refusals</h2>
             <p>
-              These paths call the contract&apos;s view check and show the refusal reason here. They do not send a
-              payment when the policy rejects it.
+              Try a payment over the cap, or to an address that is not on the list. The refusal stays on this page, with
+              the reason. If the card refuses, no payment is sent.
             </p>
             <div className="flex flex-wrap gap-2">
               <button
@@ -726,20 +731,21 @@ export const ClearanceDemo = () => {
               </button>
             </div>
             <div className="text-sm opacity-70">
-              Unlisted address used in this demo (not Merchant A):{" "}
-              <Address address={unlistedAddress} chain={targetNetwork} />
+              Address used here. It is not Merchant A: <Address address={unlistedAddress} chain={targetNetwork} />
             </div>
           </div>
         </section>
 
         <section className={styles.ticket} hidden={active !== 5}>
           <div>
-            <h2 className={styles.ticketTitle}>6. Retry without a settlement hash</h2>
+            <h2 className={styles.ticketTitle}>6. Retry</h2>
             <p>
-              On Anvil, confirmation is immediate, so this step lets you hold a payment before it is submitted. On
-              Sepolia, wait for the transaction to confirm to get a clickable explorer hash. While a payment has a
-              settlement id but no hash, a retry is refused in the UI. After confirmation, replaying the same settlement
-              id is refused onchain.
+              A payment cannot be retried until it has a transaction hash. Replaying the same payment after it has a
+              hash is refused by the card.
+            </p>
+            <p className="text-sm opacity-80">
+              On the local chain, hold a payment here before you submit it. On Sepolia, wait until the transaction
+              confirms. The hash then opens in the explorer.
             </p>
             <div className="flex flex-wrap gap-2">
               <button className="btn btn-outline" disabled={busy !== null} onClick={holdPayment}>
@@ -765,15 +771,15 @@ export const ClearanceDemo = () => {
             </div>
             {(lock.settlementId || lock.reason) && (
               <div className={`${styles.inset} text-sm space-y-1`}>
-                <div>Lock status: {lock.status}</div>
+                <div>Status: {lock.status}</div>
                 {lock.settlementId && <div className="break-all">Settlement id {lock.settlementId}</div>}
                 {lock.hash ? (
                   <div>
-                    Settlement hash:{" "}
+                    Transaction hash:{" "}
                     <SettlementHashLink hash={lock.hash} chainId={targetNetwork.id} isLocal={isLocalNetwork} />
                   </div>
                 ) : (
-                  <div>No settlement hash yet.</div>
+                  <div>No transaction hash yet.</div>
                 )}
                 {lock.reason && <div className="text-error">{lock.reason}</div>}
               </div>
