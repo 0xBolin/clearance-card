@@ -156,7 +156,7 @@ Sepolia contracts, already broadcast from `0x63E4a3d0a711Ac7bd06F3c652a545BC3923
 | `AgentIdAttester` | [`0xc34E56A8DDeb68FE1CFb7D4A421fcFCa27c609f2`](https://sepolia.etherscan.io/address/0xc34E56A8DDeb68FE1CFb7D4A421fcFCa27c609f2) | [`0xd5a9391b3fe0ba353f4079fe3e59a3ab119fbe933485d32bc8caa98585ee55df`](https://sepolia.etherscan.io/tx/0xd5a9391b3fe0ba353f4079fe3e59a3ab119fbe933485d32bc8caa98585ee55df) |
 | `CompositeIdentityVerifier` | [`0x06f6Aaa2dbFa00F621B1Ea693d9E8Ccd558290C6`](https://sepolia.etherscan.io/address/0x06f6Aaa2dbFa00F621B1Ea693d9E8Ccd558290C6) | [`0xfaf95dc59050747829731702287a4d3c59a8a7eb5b7146190e4991625cc51a0a`](https://sepolia.etherscan.io/tx/0xfaf95dc59050747829731702287a4d3c59a8a7eb5b7146190e4991625cc51a0a) |
 | `ClearanceCard` (prior deployment, `pay()` only) | [`0x6B1a21F7593743F236d541b646B86D667B6F2311`](https://sepolia.etherscan.io/address/0x6B1a21F7593743F236d541b646B86D667B6F2311) | [`0x26bfdb436550f90e2c54bfde8b862b14e2ed03ed6bac26beb9111a176b46fcb2`](https://sepolia.etherscan.io/tx/0x26bfdb436550f90e2c54bfde8b862b14e2ed03ed6bac26beb9111a176b46fcb2) |
-| `ClearanceCard` with `payWithCall` | Not deployed from this change. Record the new address in `packages/nextjs/contracts/deployedContracts.ts` after the command below confirms. | — |
+| `ClearanceCard` with `payWithCall` | [`0x45049C0988934284c16C9576486E6bb1DED2ACd3`](https://sepolia.etherscan.io/address/0x45049C0988934284c16C9576486E6bb1DED2ACd3) | [`0x665d40a778e989db0e999d661849578a8c64a98cf4f8ad4bbb6c09f2c588a447`](https://sepolia.etherscan.io/tx/0x665d40a778e989db0e999d661849578a8c64a98cf4f8ad4bbb6c09f2c588a447) |
 
 `EnsIdentityVerifier` is wired to the official Universal Resolver `0xeEeEEEeE14D718C2B47D9923Deab1335E144EeEe`. The card uses the composite verifier (ENS OR issuer attestation). Prepaid limits are 0.05 ETH and 1 hour. Do not put a raw private key in git or in chat.
 
@@ -166,7 +166,7 @@ The prior card cannot forward calldata. `payWithCall` is a new function, so the 
 yarn deploy --file DeployClearanceCardSepolia.s.sol --network sepolia --keystore clearance-card-sepolia
 ```
 
-That script deploys only `ClearanceCard`, pointed at the existing composite verifier `0x06f6Aaa2dbFa00F621B1Ea693d9E8Ccd558290C6`. Keep `0x6B1a21F7593743F236d541b646B86D667B6F2311` listed as the prior deployment. Until the new address replaces it in `deployedContracts.ts`, the Agent trade panel quotes Uniswap and refuses to broadcast a swap.
+That script deploys only `ClearanceCard`, pointed at the existing composite verifier `0x06f6Aaa2dbFa00F621B1Ea693d9E8Ccd558290C6`. The new card is at `0x45049C0988934284c16C9576486E6bb1DED2ACd3` (4 December 2026, 15:53 Asia/Shanghai), recorded in `packages/nextjs/contracts/deployedContracts.ts`. Keep `0x6B1a21F7593743F236d541b646B86D667B6F2311` listed as the prior `pay()`-only deployment.
 
 Public frontend RPCs (no API key) can be set in `packages/nextjs/.env.local` — see `.env.example`. `packages/foundry/.env` is gitignored. A public Sepolia frontend build should set `NEXT_PUBLIC_DEFAULT_CHAIN_ID=11155111` so the UI opens on Ethereum Sepolia instead of Anvil.
 

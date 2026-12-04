@@ -11,7 +11,7 @@ export const SEPOLIA_MERCHANT_ADDRESS = "0x63E4a3d0a711Ac7bd06F3c652a545BC3923e2
 /** Clearly distinct Sepolia burn address used only to demonstrate an allowlist refusal. */
 export const SEPOLIA_UNLISTED_ADDRESS = "0x000000000000000000000000000000000000dEaD" as const;
 
-export const SEPOLIA_CLEARANCE_CARD = "0x6B1a21F7593743F236d541b646B86D667B6F2311" as const;
+export const SEPOLIA_CLEARANCE_CARD = "0x45049C0988934284c16C9576486E6bb1DED2ACd3" as const;
 
 export const payeesFor = (chainId: number): { merchant: Address; unlisted: Address } => {
   if (chainId === sepolia.id) {

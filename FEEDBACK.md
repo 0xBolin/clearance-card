@@ -35,5 +35,5 @@ The swap calldata is SwapRouter02 `exactInputSingle` with `tokenIn = WETH`. The 
 ## Not done here
 
 - The feedback form was not submitted.
-- The updated ClearanceCard was not deployed. The prior card `0x6B1a21F7593743F236d541b646B86D667B6F2311` has `pay()` only. The Agent trade panel will not broadcast a swap until the new address is recorded.
+- The updated ClearanceCard with `payWithCall` is deployed at `0x45049C0988934284c16C9576486E6bb1DED2ACd3`. The prior `pay()`-only card remains at `0x6B1a21F7593743F236d541b646B86D667B6F2311`.
 - Anvil has no Uniswap pool. The local agent loop pays Merchant A and labels that as a payment fallback.

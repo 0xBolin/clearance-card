@@ -1425,7 +1425,7 @@ const deployedContracts = {
       deployedOnBlock: 12264738,
     },
     ClearanceCard: {
-      address: "0x6b1a21f7593743f236d541b646b86d667b6f2311",
+      address: "0x45049C0988934284c16C9576486E6bb1DED2ACd3",
       abi: [
         {
           type: "constructor",
@@ -2271,7 +2271,7 @@ const deployedContracts = {
         },
       ],
       inheritedFunctions: {},
-      deployedOnBlock: 12264740,
+      deployedOnBlock: 12272366,
     },
   },
 } as const;
