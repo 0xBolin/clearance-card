@@ -139,17 +139,35 @@ contract ClearanceCard is ReentrancyGuard {
         string memory reason = _validatedPay(cardId, msg.sender, to, amount, settlementId);
         if (bytes(reason).length != 0) revert PolicyRejected(reason);
 
-        Card storage card = _cards[cardId];
-        card.spent += amount;
-        card.balance -= amount;
-        _settlements[settlementId] = Settlement({
-            exists: true, cardId: cardId, payer: msg.sender, to: to, amount: amount, timestamp: block.timestamp
-        });
-
-        emit Paid(settlementId, cardId, msg.sender, to, amount);
+        _recordPayment(cardId, to, amount, settlementId);
 
         (bool success,) = to.call{ value: amount }("");
         if (!success) revert TransferFailed();
+    }
+
+    /// @notice Debit a card and forward `amount` of ETH plus `data` to an allowlisted target.
+    /// `to` must already be on this card's allowlist. Calldata is not interpreted: a verified
+    /// agent swap puts the Uniswap router on the allowlist and passes the swap calldata here.
+    /// A prepaid card has a single payee, so it cannot name the router. A failed call reverts
+    /// the debit.
+    function payWithCall(uint256 cardId, address to, uint256 amount, bytes32 settlementId, bytes calldata data)
+        external
+        nonReentrant
+    {
+        string memory reason = _validatedPayWithCall(cardId, msg.sender, to, amount, settlementId, data);
+        if (bytes(reason).length != 0) revert PolicyRejected(reason);
+
+        _recordPayment(cardId, to, amount, settlementId);
+
+        (bool success, bytes memory ret) = to.call{ value: amount }(data);
+        if (!success) {
+            if (ret.length > 0) {
+                assembly {
+                    revert(add(ret, 32), mload(ret))
+                }
+            }
+            revert TransferFailed();
+        }
     }
 
     /// @notice After expiry, the holder can recover any unspent balance. There is no issuer drain.
@@ -193,6 +211,18 @@ contract ClearanceCard is ReentrancyGuard {
         returns (bool allowed, string memory reason)
     {
         reason = _validatedPay(cardId, payer, to, amount, settlementId);
+        allowed = bytes(reason).length == 0;
+    }
+
+    function checkPayWithCall(
+        uint256 cardId,
+        address payer,
+        address to,
+        uint256 amount,
+        bytes32 settlementId,
+        bytes calldata data
+    ) external view returns (bool allowed, string memory reason) {
+        reason = _validatedPayWithCall(cardId, payer, to, amount, settlementId, data);
         allowed = bytes(reason).length == 0;
     }
 
@@ -307,6 +337,28 @@ contract ClearanceCard is ReentrancyGuard {
             if (allowlist[i] == address(0)) return "Allowlist cannot contain the zero address";
         }
         return "";
+    }
+
+    function _recordPayment(uint256 cardId, address to, uint256 amount, bytes32 settlementId) internal {
+        Card storage card = _cards[cardId];
+        card.spent += amount;
+        card.balance -= amount;
+        _settlements[settlementId] = Settlement({
+            exists: true, cardId: cardId, payer: msg.sender, to: to, amount: amount, timestamp: block.timestamp
+        });
+        emit Paid(settlementId, cardId, msg.sender, to, amount);
+    }
+
+    function _validatedPayWithCall(
+        uint256 cardId,
+        address payer,
+        address to,
+        uint256 amount,
+        bytes32 settlementId,
+        bytes calldata data
+    ) internal view returns (string memory) {
+        if (data.length == 0) return "Calldata is required for a routed payment";
+        return _validatedPay(cardId, payer, to, amount, settlementId);
     }
 
     function _validatedPay(uint256 cardId, address payer, address to, uint256 amount, bytes32 settlementId)

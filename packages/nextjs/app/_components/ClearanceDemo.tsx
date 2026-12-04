@@ -6,6 +6,7 @@ import { Address } from "@scaffold-ui/components";
 import { type Address as AddressType, type Hex, formatEther, keccak256, parseEther, stringToHex } from "viem";
 import { hardhat, sepolia } from "viem/chains";
 import { useAccount, useEnsName } from "wagmi";
+import { AgentTrade } from "~~/app/_components/AgentTrade";
 import {
   useScaffoldContract,
   useScaffoldReadContract,
@@ -19,8 +20,10 @@ import {
   ENS_UNIVERSAL_RESOLVER,
   IdentityKind,
   SEPOLIA_CLEARANCE_CARD,
+  SEPOLIA_SWAP_ROUTER_02,
   SPACE_ID_AGENT_NFT,
   payeesFor,
+  verifiedAllowlist,
 } from "~~/utils/clearance/constants";
 import { formatExpiry, kindLabel, laneLabel, policyMessage } from "~~/utils/clearance/format";
 import { getBlockExplorerTxLink } from "~~/utils/scaffold-eth";
@@ -250,7 +253,8 @@ export const ClearanceDemo = () => {
       if (!connectedAddress) throw new Error("Connect a wallet first.");
       const cap = parseEther("0.1");
       const duration = BigInt(24 * 3600);
-      const check = await readCheck("checkIssueVerified", [connectedAddress, cap, duration, [merchantAddress]]);
+      const allowlist = verifiedAllowlist(targetNetwork.id, clearance?.address, merchantAddress);
+      const check = await readCheck("checkIssueVerified", [connectedAddress, cap, duration, allowlist]);
       if (!check.allowed) {
         show("err", check.reason);
         return;
@@ -263,14 +267,15 @@ export const ClearanceDemo = () => {
       if (!connectedAddress) throw new Error("Connect a wallet first.");
       const cap = parseEther(capInput || "0");
       const duration = BigInt(Math.round(Number(durationHours || "0") * 3600));
-      const check = await readCheck("checkIssueVerified", [connectedAddress, cap, duration, [merchantAddress]]);
+      const allowlist = verifiedAllowlist(targetNetwork.id, clearance?.address, merchantAddress);
+      const check = await readCheck("checkIssueVerified", [connectedAddress, cap, duration, allowlist]);
       if (!check.allowed) {
         show("err", check.reason);
         return;
       }
       await writeCard({
         functionName: "issueVerifiedCard",
-        args: [cap, duration, [merchantAddress]],
+        args: [cap, duration, allowlist],
         value: cap,
       });
       await refresh();
@@ -443,9 +448,10 @@ export const ClearanceDemo = () => {
         <h1 className="text-4xl font-bold">Clearance Card</h1>
         <p className="mt-3 max-w-2xl mx-auto opacity-80">
           An identity-gated settlement card. Unverified requests are refused or limited to a stricter prepaid lane. A
-          registered ENS name or <code>.ai</code> Agent ID unlocks a card with a cap, a term, and an allowlist. Payments
-          expose a clickable settlement hash; over-cap, unlisted, and unconfirmed retries are rejected with the reason
-          on this page.
+          registered ENS name or <code>.ai</code> Agent ID unlocks a card with a cap, a term, and an allowlist. A
+          verified agent can settle a payment or, on Sepolia, swap through Uniswap under that card. Payments expose a
+          clickable settlement hash; over-cap, unlisted, and unconfirmed retries are rejected with the reason on this
+          page.
         </p>
       </div>
 
@@ -626,8 +632,16 @@ export const ClearanceDemo = () => {
                 />
               </label>
             </div>
-            <div className="text-sm">
-              Allowlisted payee (Merchant A): <Address address={merchantAddress} chain={targetNetwork} />
+            <div className="text-sm space-y-1">
+              <div>
+                Allowlisted payee (Merchant A): <Address address={merchantAddress} chain={targetNetwork} />
+              </div>
+              {verifiedAllowlist(targetNetwork.id, clearance?.address, merchantAddress).length > 1 && (
+                <div>
+                  Also allowlisted for the agent swap (Uniswap SwapRouter02):{" "}
+                  <Address address={SEPOLIA_SWAP_ROUTER_02} chain={targetNetwork} />
+                </div>
+              )}
             </div>
             <button className="btn btn-primary w-fit" disabled={busy !== null} onClick={issueVerified}>
               {busy === "issue" ? "Issuing…" : "Issue verified card and fund the cap"}
@@ -649,6 +663,8 @@ export const ClearanceDemo = () => {
             )}
           </div>
         </section>
+
+        <AgentTrade merchantAddress={merchantAddress} />
 
         <section className="card bg-base-100 border border-base-300 shadow-sm">
           <div className="card-body">

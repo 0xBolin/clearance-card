@@ -4,6 +4,7 @@ pragma solidity ^0.8.20;
 import { Test } from "forge-std/Test.sol";
 import { EnsIdentityVerifier } from "../contracts/identity/EnsIdentityVerifier.sol";
 import { IIdentityVerifier } from "../contracts/interfaces/IIdentityVerifier.sol";
+import { ForkRpc } from "./ForkRpc.sol";
 
 contract MockUniversalResolver {
     mapping(address => string) public primaryOf;
@@ -185,7 +186,7 @@ contract EnsIdentityVerifierTest is Test {
     }
 }
 
-contract EnsIdentityVerifierForkTest is Test {
+contract EnsIdentityVerifierForkTest is ForkRpc {
     address internal constant UNIVERSAL_RESOLVER = 0xeEeEEEeE14D718C2B47D9923Deab1335E144EeEe;
     address internal constant VITALIK = 0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045;
     address internal constant EMPTY = 0x8D1192EE4Bea24c86e7E53C18A9A29f52234697D;
@@ -195,21 +196,13 @@ contract EnsIdentityVerifierForkTest is Test {
     function _forkMainnet() internal {
         string memory rpc = vm.envOr("MAINNET_RPC_URL", string("https://ethereum-rpc.publicnode.com"));
         uint256 pinned = vm.envOr("MAINNET_FORK_BLOCK", uint256(26_551_377));
-        try vm.createSelectFork(rpc, pinned) {
-            return;
-        } catch {
-            vm.createSelectFork(rpc);
-        }
+        _selectForkOrLatest(rpc, pinned, UNIVERSAL_RESOLVER);
     }
 
     function _forkSepolia() internal {
         string memory rpc = vm.envOr("SEPOLIA_RPC_URL", string("https://ethereum-sepolia-rpc.publicnode.com"));
         uint256 pinned = vm.envOr("SEPOLIA_FORK_BLOCK", uint256(12_264_702));
-        try vm.createSelectFork(rpc, pinned) {
-            return;
-        } catch {
-            vm.createSelectFork(rpc);
-        }
+        _selectForkOrLatest(rpc, pinned, UNIVERSAL_RESOLVER);
     }
 
     function test_fork_vitalik_primary_name() public {

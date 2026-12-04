@@ -14,6 +14,8 @@ This project is a Scaffold-ETH 2 app (`npx create-eth@latest clearance-card -s f
 4. **Policy refusals.** Click “Pay over cap” or “Pay an unlisted address”. The contract’s reason is shown; no debit is sent when the policy rejects it.
 5. **No hash, no retry.** Click “Hold a payment (no hash yet)” then “Retry now” — the UI refuses a second payment because there is no settlement hash. Submit the held payment to get a hash, then “Replay the same settlement id” to see the onchain duplicate-debit refusal.
 
+After a verified card is issued, the **Agent trade** panel runs a separate loop. The actor on screen is the ENS label from the card verifier (on Anvil, `alice.eth` after “Present ENS”). Anvil has no Uniswap pool, so that loop does not invent a swap: it settles 0.01 ETH to Merchant A through `pay()` and says so. Unverified wallets are refused with the same identity-gate reason as verified issuance. Over-cap, a router that is not allowlisted, and a replayed settlement id are refused with the contract reason.
+
 Anvil confirms quickly, which is why step 5 includes an explicit hold. The client will also refuse a second in-flight payment (`pending`) until a hash is confirmed.
 
 ## Requirements
@@ -105,7 +107,7 @@ The issuer can change the verifier and prepaid limits for *future* cards. The is
 
 ## What this prototype is not
 
-No hardware threshold / MPC, no mainnet custody revocation, no credit or invoice financing, no multi-agent trading, no prediction market, no Uniswap swap on this first slice, and no quantum / post-quantum signature story. Card actions are verifiable ETH payments on a local chain (and later a testnet), plus settlement hashes and idempotent retries.
+No hardware threshold / MPC, no mainnet custody revocation, no credit or invoice financing, no multi-agent trading, no prediction market, and no quantum / post-quantum signature story. Card actions are verifiable ETH payments, plus one constrained Uniswap v3 swap on Ethereum Sepolia once the updated card is deployed. Settlement hashes and idempotent retries stay in place.
 
 ## Identity on Sepolia and BNB Chain
 
@@ -153,9 +155,18 @@ Sepolia contracts, already broadcast from `0x63E4a3d0a711Ac7bd06F3c652a545BC3923
 | `EnsIdentityVerifier` | [`0x344FfAd2f4864cB770b656fa97543158e99D7Fe5`](https://sepolia.etherscan.io/address/0x344FfAd2f4864cB770b656fa97543158e99D7Fe5) | [`0xf7abdfbf7373df6700de96e17c38de798de1c4bcbb6f3961ceac6d192147347a`](https://sepolia.etherscan.io/tx/0xf7abdfbf7373df6700de96e17c38de798de1c4bcbb6f3961ceac6d192147347a) |
 | `AgentIdAttester` | [`0xc34E56A8DDeb68FE1CFb7D4A421fcFCa27c609f2`](https://sepolia.etherscan.io/address/0xc34E56A8DDeb68FE1CFb7D4A421fcFCa27c609f2) | [`0xd5a9391b3fe0ba353f4079fe3e59a3ab119fbe933485d32bc8caa98585ee55df`](https://sepolia.etherscan.io/tx/0xd5a9391b3fe0ba353f4079fe3e59a3ab119fbe933485d32bc8caa98585ee55df) |
 | `CompositeIdentityVerifier` | [`0x06f6Aaa2dbFa00F621B1Ea693d9E8Ccd558290C6`](https://sepolia.etherscan.io/address/0x06f6Aaa2dbFa00F621B1Ea693d9E8Ccd558290C6) | [`0xfaf95dc59050747829731702287a4d3c59a8a7eb5b7146190e4991625cc51a0a`](https://sepolia.etherscan.io/tx/0xfaf95dc59050747829731702287a4d3c59a8a7eb5b7146190e4991625cc51a0a) |
-| `ClearanceCard` | [`0x6B1a21F7593743F236d541b646B86D667B6F2311`](https://sepolia.etherscan.io/address/0x6B1a21F7593743F236d541b646B86D667B6F2311) | [`0x26bfdb436550f90e2c54bfde8b862b14e2ed03ed6bac26beb9111a176b46fcb2`](https://sepolia.etherscan.io/tx/0x26bfdb436550f90e2c54bfde8b862b14e2ed03ed6bac26beb9111a176b46fcb2) |
+| `ClearanceCard` (prior deployment, `pay()` only) | [`0x6B1a21F7593743F236d541b646B86D667B6F2311`](https://sepolia.etherscan.io/address/0x6B1a21F7593743F236d541b646B86D667B6F2311) | [`0x26bfdb436550f90e2c54bfde8b862b14e2ed03ed6bac26beb9111a176b46fcb2`](https://sepolia.etherscan.io/tx/0x26bfdb436550f90e2c54bfde8b862b14e2ed03ed6bac26beb9111a176b46fcb2) |
+| `ClearanceCard` with `payWithCall` | Not deployed from this change. Record the new address in `packages/nextjs/contracts/deployedContracts.ts` after the command below confirms. | — |
 
 `EnsIdentityVerifier` is wired to the official Universal Resolver `0xeEeEEEeE14D718C2B47D9923Deab1335E144EeEe`. The card uses the composite verifier (ENS OR issuer attestation). Prepaid limits are 0.05 ETH and 1 hour. Do not put a raw private key in git or in chat.
+
+The prior card cannot forward calldata. `payWithCall` is a new function, so the swap needs a new card and does not need new verifiers. This was not broadcast from the environment that added the function:
+
+```bash
+yarn deploy --file DeployClearanceCardSepolia.s.sol --network sepolia --keystore clearance-card-sepolia
+```
+
+That script deploys only `ClearanceCard`, pointed at the existing composite verifier `0x06f6Aaa2dbFa00F621B1Ea693d9E8Ccd558290C6`. Keep `0x6B1a21F7593743F236d541b646B86D667B6F2311` listed as the prior deployment. Until the new address replaces it in `deployedContracts.ts`, the Agent trade panel quotes Uniswap and refuses to broadcast a swap.
 
 Public frontend RPCs (no API key) can be set in `packages/nextjs/.env.local` — see `.env.example`. `packages/foundry/.env` is gitignored. A public Sepolia frontend build should set `NEXT_PUBLIC_DEFAULT_CHAIN_ID=11155111` so the UI opens on Ethereum Sepolia instead of Anvil.
 
@@ -176,6 +187,35 @@ Use a wallet that already has a Sepolia primary ENS name (the ETHGlobal wallet `
 5. Click “Hold a payment (no hash yet)” then “Retry now” to see the UI block. Submit the held payment, then “Replay the same settlement id” to see the onchain refusal.
 
 Do not use Anvil account #1 / #2 as merchants on Sepolia. The Binance Agentic Wallet can be connected if you want the UI to show handle `bolin` from BNB Chain; it has no Sepolia ETH and is not the wallet for issuing or paying on this testnet.
+
+### Agent swap on Sepolia
+
+The agent is the ENS name the card verifier already accepted (for this demo, `bolin.eth` on `0x0985d0d169107DdB5F72FBfD53cAe1e28930d17F`). After the updated card is deployed and a verified card is issued, the allowlist is Merchant A plus Uniswap v3 SwapRouter02. Prepaid cards stay single-payee (Merchant A only), so an unverified agent cannot name the router.
+
+Checked against Ethereum Sepolia on 4 December 2026. Official contracts:
+
+| Contract | Address |
+| --- | --- |
+| SwapRouter02 | [`0x3bFA4769FB09eefC5a80d6E87c3B9C650f7Ae48E`](https://sepolia.etherscan.io/address/0x3bFA4769FB09eefC5a80d6E87c3B9C650f7Ae48E) |
+| QuoterV2 | [`0xEd1f6473345F45b75F8179591dd5bA1888cf2FB3`](https://sepolia.etherscan.io/address/0xEd1f6473345F45b75F8179591dd5bA1888cf2FB3) |
+| v3 factory | [`0x0227628f3F023bb0B980b67D528571c95c6DaC1c`](https://sepolia.etherscan.io/address/0x0227628f3F023bb0B980b67D528571c95c6DaC1c) |
+| WETH | [`0xfFf9976782d46CC05630D1f6eBAb18b2324d6B14`](https://sepolia.etherscan.io/address/0xfFf9976782d46CC05630D1f6eBAb18b2324d6B14) |
+| USDC | [`0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238`](https://sepolia.etherscan.io/address/0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238) |
+
+`factory.getPool(WETH, USDC, fee)` returned pools with token balances, and QuoterV2 quoted 0.01 ETH to about 470 USDC on each fee tier. The 0.3% pool quoted the most for that size and is the default:
+
+| Fee | Pool | WETH in pool | USDC in pool | Quote for 0.01 ETH |
+| --- | --- | --- | --- | --- |
+| 0.01% | [`0xFeEd501c2B21D315F04946F85fC6416B640240b5`](https://sepolia.etherscan.io/address/0xFeEd501c2B21D315F04946F85fC6416B640240b5) | 3.41 | 524,937 | 469.97 USDC |
+| 0.05% | [`0x3289680dD4d6C10bb19b899729cda5eEF58AEfF1`](https://sepolia.etherscan.io/address/0x3289680dD4d6C10bb19b899729cda5eEF58AEfF1) | 100.87 | 54,210,792 | 470.31 USDC |
+| 0.3% | [`0x6Ce0896eAE6D4BD668fDe41BB784548fb8F59b50`](https://sepolia.etherscan.io/address/0x6Ce0896eAE6D4BD668fDe41BB784548fb8F59b50) | 54.66 | 3,861,946 | 470.41 USDC |
+| 1% | [`0x6418EEC70f50913ff0d756B48d32Ce7C02b47C47`](https://sepolia.etherscan.io/address/0x6418EEC70f50913ff0d756B48d32Ce7C02b47C47) | 1,060.50 | 38,123,278 | 468.36 USDC |
+
+The UI quotes all four at click time and uses the best non-zero output. It then asks the agent wallet to sign `payWithCall` to SwapRouter02 with `exactInputSingle` (WETH in, USDC out, recipient = the agent). The card debits 0.01 ETH, registers a settlement id, and forwards the ETH plus that calldata. A failed swap reverts the debit. The settlement hash opens on Sepolia Etherscan, and the panel shows the USDC balance increase.
+
+Universal Router `0x7E4f6c5e954Da5c61B3423D81E2277431Ac043f3` is not on the allowlist. “Agent tries a router that is not allowlisted” reads the contract reason and does not send a swap. “Agent tries over cap” and “Replay the agent settlement id” do the same.
+
+`packages/foundry/test/ClearanceCardSepoliaSwap.t.sol` forks Sepolia and performs this swap against the live 0.3% pool. It does not use a stand-in price.
 
 
 ## License

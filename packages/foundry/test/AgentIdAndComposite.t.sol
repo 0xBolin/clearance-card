@@ -7,6 +7,7 @@ import { CompositeIdentityVerifier } from "../contracts/identity/CompositeIdenti
 import { MockIdentityVerifier } from "../contracts/identity/MockIdentityVerifier.sol";
 import { SpaceIdAgentVerifier } from "../contracts/identity/SpaceIdAgentVerifier.sol";
 import { IIdentityVerifier } from "../contracts/interfaces/IIdentityVerifier.sol";
+import { ForkRpc } from "./ForkRpc.sol";
 
 contract AgentIdAndCompositeTest is Test {
     AgentIdAttester internal attester;
@@ -106,7 +107,7 @@ contract RevertingVerifier is IIdentityVerifier {
     }
 }
 
-contract SpaceIdAgentVerifierForkTest is Test {
+contract SpaceIdAgentVerifierForkTest is ForkRpc {
     address internal constant SPACE_ID = 0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F;
     address internal constant HOLDER = 0x8D1192EE4Bea24c86e7E53C18A9A29f52234697D;
     address internal constant EMPTY = 0x0985d0d169107DdB5F72FBfD53cAe1e28930d17F;
@@ -114,11 +115,7 @@ contract SpaceIdAgentVerifierForkTest is Test {
     function _forkBsc() internal {
         string memory rpc = vm.envOr("BSC_RPC_URL", string("https://bsc-dataseed.binance.org"));
         uint256 pinned = vm.envOr("BSC_FORK_BLOCK", uint256(137_236_240));
-        try vm.createSelectFork(rpc, pinned) {
-            return;
-        } catch {
-            vm.createSelectFork(rpc);
-        }
+        _selectForkOrLatest(rpc, pinned, SPACE_ID);
     }
 
     function test_fork_known_agent_id_handle() public {
