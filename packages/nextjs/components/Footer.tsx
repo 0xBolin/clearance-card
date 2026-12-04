@@ -2,8 +2,7 @@ import Link from "next/link";
 import { useFetchNativeCurrencyPrice } from "@scaffold-ui/hooks";
 import { hardhat } from "viem/chains";
 import { CurrencyDollarIcon, HeartIcon, MagnifyingGlassIcon } from "@heroicons/react/24/outline";
-import styles from "~~/app/_components/permit.module.css";
-import { permitFontClass } from "~~/app/_components/permitFonts";
+import styles from "~~/app/_components/product.module.css";
 import { SwitchTheme } from "~~/components/SwitchTheme";
 import { BuidlGuidlLogo } from "~~/components/assets/BuidlGuidlLogo";
 import { Faucet } from "~~/components/scaffold-eth";
@@ -18,7 +17,7 @@ export const Footer = () => {
   const { price: nativeCurrencyPrice } = useFetchNativeCurrencyPrice();
 
   return (
-    <div className={`${permitFontClass} ${styles.foot} min-h-0 py-5 px-1 mb-11 lg:mb-0`}>
+    <footer className={`${styles.foot} min-h-0 py-5 px-1 mb-11 lg:mb-0`}>
       <div className="fixed flex justify-between items-center w-full z-10 p-4 bottom-0 left-0 pointer-events-none">
         <div className="flex flex-col md:flex-row gap-2 pointer-events-auto">
           {nativeCurrencyPrice > 0 && (
@@ -73,6 +72,6 @@ export const Footer = () => {
           </div>
         </div>
       </div>
-    </div>
+    </footer>
   );
 };

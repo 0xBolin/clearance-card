@@ -1,14 +1,13 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useState } from "react";
 import Link from "next/link";
 import { Address } from "@scaffold-ui/components";
 import { type Address as AddressType, type Hex, formatEther, keccak256, parseEther, stringToHex } from "viem";
 import { hardhat, sepolia } from "viem/chains";
 import { useAccount, useEnsName } from "wagmi";
-import { AgentTrade } from "~~/app/_components/AgentTrade";
-import styles from "~~/app/_components/permit.module.css";
-import { permitFontClass } from "~~/app/_components/permitFonts";
+import { type AgentOutcome, AgentTrade } from "~~/app/_components/AgentTrade";
+import styles from "~~/app/_components/product.module.css";
 import {
   useScaffoldContract,
   useScaffoldReadContract,
@@ -69,6 +68,8 @@ type CardData = {
 const newSettlementId = (cardId: bigint, address: AddressType) =>
   keccak256(stringToHex(`clearance:${address}:${cardId}:${Date.now()}:${crypto.randomUUID()}`));
 
+const shortHash = (hash: Hex) => `${hash.slice(0, 6)}…${hash.slice(-4)}`;
+
 const SettlementHashLink = ({ hash, chainId, isLocal }: { hash: Hex; chainId: number; isLocal: boolean }) => {
   if (isLocal) {
     return (
@@ -119,11 +120,21 @@ export const ClearanceDemo = () => {
   const { writeContractAsync: writeCard } = useScaffoldWriteContract({ contractName: "ClearanceCard" });
 
   const [busy, setBusy] = useState<Busy>(null);
-  const [notice, setNotice] = useState<{ tone: "ok" | "err" | "info"; text: string } | null>(null);
+  const [notice, setNotice] = useState<{ tone: "ok" | "err" | "info"; text: string; step: number } | null>(null);
   const [lock, setLock] = useState<PaymentLock>({ status: "idle" });
   const [capInput, setCapInput] = useState("0.1");
   const [durationHours, setDurationHours] = useState("24");
   const [payAmount, setPayAmount] = useState("0.01");
+  const [active, setActive] = useState(0);
+  const [furthest, setFurthest] = useState(0);
+  const [paidSnapshot, setPaidSnapshot] = useState<{ hash: Hex; settlementId?: Hex } | null>(null);
+  const [policyReason, setPolicyReason] = useState<string | null>(null);
+  const [identityNote, setIdentityNote] = useState<string | null>(null);
+  const [retrySeen, setRetrySeen] = useState(false);
+  const [agentOutcome, setAgentOutcome] = useState<AgentOutcome | null>(null);
+  const onAgentOutcome = useCallback((outcome: AgentOutcome) => {
+    setAgentOutcome(outcome);
+  }, []);
 
   const { data: identityRaw, refetch: refetchIdentity } = useScaffoldReadContract({
     contractName: "ClearanceCard",
@@ -161,62 +172,11 @@ export const ClearanceDemo = () => {
   const prepaidHours = prepaidMaxDuration ? Number(prepaidMaxDuration) / 3600 : 1;
   const prepaidCapEth = prepaidMaxCap ? formatEther(prepaidMaxCap) : "0.05";
 
-  const steps = useMemo(() => {
-    const issued = Boolean(issuedCard?.issued);
-    const paid = lock.status === "confirmed" && Boolean(lock.hash);
-    const refused = notice?.tone === "err" && (notice.text.includes("exceed") || notice.text.includes("allowlist"));
-    return [
-      {
-        id: 1,
-        title: "Identity gate",
-        detail: identity.verified
-          ? `Accepted: ${kindLabel(identity.kind, identity.label)}`
-          : "Unverified requests are rejected from the verified lane (stricter prepaid remains open).",
-        state: identity.verified ? "done" : "ready",
-      },
-      {
-        id: 2,
-        title: "Issue a card",
-        detail: issued
-          ? `Card #${cardId?.toString()} issued — cap ${formatEther(issuedCard!.cap)} ETH, ${laneLabel(issuedCard!.lane)}, until ${formatExpiry(issuedCard!.expiry)}`
-          : "Present an identity, then issue a card with a cap, term, and allowlist.",
-        state: issued ? "done" : identity.verified ? "ready" : "wait",
-      },
-      {
-        id: 3,
-        title: "Clean payment",
-        detail: paid
-          ? `Settled. Hash ${lock.hash}`
-          : issued
-            ? "Pay an allowlisted merchant within the remaining cap."
-            : "Issue a card first.",
-        state: paid ? "done" : issued ? "ready" : "wait",
-      },
-      {
-        id: 4,
-        title: "Policy refusals",
-        detail: refused ? notice!.text : "Over-cap and unlisted payees are rejected with a visible reason.",
-        state: refused ? "done" : issued ? "ready" : "wait",
-      },
-      {
-        id: 5,
-        title: "No hash, no retry",
-        detail:
-          lock.status === "held" || lock.status === "pending"
-            ? "Blocked: no settlement hash yet, so a second payment cannot be submitted."
-            : paid
-              ? "A replay of the same settlement id is rejected onchain."
-              : "A payment that is not yet confirmed cannot be retried.",
-        state: paymentLocked ? "blocked" : paid ? "ready" : "wait",
-      },
-    ];
-  }, [identity, issuedCard, cardId, lock, notice, paymentLocked]);
-
   const refresh = async () => {
     await Promise.all([refetchIdentity(), refetchCardIds(), refetchCard()]);
   };
 
-  const show = (tone: "ok" | "err" | "info", text: string) => setNotice({ tone, text });
+  const show = (tone: "ok" | "err" | "info", text: string) => setNotice({ tone, text, step: active });
 
   const run = async (key: Busy, fn: () => Promise<void>) => {
     setBusy(key);
@@ -258,6 +218,7 @@ export const ClearanceDemo = () => {
       const allowlist = verifiedAllowlist(targetNetwork.id, clearance?.address, merchantAddress);
       const check = await readCheck("checkIssueVerified", [connectedAddress, cap, duration, allowlist]);
       if (!check.allowed) {
+        setIdentityNote(check.reason);
         show("err", check.reason);
         return;
       }
@@ -347,7 +308,8 @@ export const ClearanceDemo = () => {
       const ctx = requireCard();
       const amount = parseEther(payAmount || "0");
       const settlementId = newSettlementId(ctx.cardId, ctx.address);
-      await sendPay(merchantAddress, amount, settlementId);
+      const hash = await sendPay(merchantAddress, amount, settlementId);
+      if (hash) setPaidSnapshot(current => current ?? { hash, settlementId });
     });
 
   const refuseOverCap = () =>
@@ -362,7 +324,9 @@ export const ClearanceDemo = () => {
         overCapAmount,
         settlementId,
       ]);
-      show("err", check.reason || "Payment would exceed the card's spending cap");
+      const reason = check.reason || "Payment would exceed the card's spending cap";
+      setPolicyReason(reason);
+      show("err", reason);
       if (check.allowed) {
         await writeCard({ functionName: "pay", args: [ctx.cardId, merchantAddress, overCapAmount, settlementId] });
       }
@@ -374,13 +338,16 @@ export const ClearanceDemo = () => {
       const amount = parseEther("0.001");
       const settlementId = newSettlementId(ctx.cardId, ctx.address);
       const check = await readCheck("checkPay", [ctx.cardId, ctx.address, unlistedAddress, amount, settlementId]);
-      show("err", check.reason || "Payee is not on this card's allowlist");
+      const reason = check.reason || "Payee is not on this card's allowlist";
+      setPolicyReason(reason);
+      show("err", reason);
       if (check.allowed) {
         await writeCard({ functionName: "pay", args: [ctx.cardId, unlistedAddress, amount, settlementId] });
       }
     });
 
   const holdPayment = () => {
+    setRetrySeen(true);
     try {
       const ctx = requireCard();
       if (paymentLocked) {
@@ -400,6 +367,7 @@ export const ClearanceDemo = () => {
   };
 
   const retryWithoutHash = () => {
+    setRetrySeen(true);
     if (lock.status === "held" || lock.status === "pending" || !lock.hash) {
       const text = "No settlement hash yet — a second payment is blocked to prevent a double charge.";
       setLock(current => ({ ...current, reason: text }));
@@ -421,6 +389,7 @@ export const ClearanceDemo = () => {
 
   const replaySettlement = () =>
     run("replay", async () => {
+      setRetrySeen(true);
       const ctx = requireCard();
       if (!lock.settlementId || !lock.hash) {
         throw new Error("Confirm a payment first so there is a settlement hash to replay.");
@@ -436,10 +405,40 @@ export const ClearanceDemo = () => {
       }
     });
 
-  const actorName = identity.verified ? identity.label || kindLabel(identity.kind, identity.label) : "Unverified";
+  const identityResult = identity.verified
+    ? `Verified as ${identity.label || kindLabel(identity.kind, identity.label)}`
+    : issuedCard
+      ? "Prepaid card"
+      : (identityNote ?? "");
+  const stepDone = [
+    Boolean(identityResult),
+    Boolean(issuedCard),
+    Boolean(agentOutcome?.hash || agentOutcome?.summary),
+    Boolean(paidSnapshot),
+    Boolean(policyReason),
+    retrySeen,
+  ];
+  const rail = [
+    { title: "Identity gate", result: identityResult },
+    { title: "Issue a card", result: issuedCard && cardId !== undefined ? `Card #${cardId.toString()}` : "" },
+    {
+      title: "Agent trade",
+      result: agentOutcome?.hash ? shortHash(agentOutcome.hash) : (agentOutcome?.summary ?? ""),
+    },
+    { title: "Clean payment", result: paidSnapshot ? shortHash(paidSnapshot.hash) : "" },
+    { title: "Policy refusals", result: policyReason ?? "" },
+    { title: "No hash, no retry", result: retrySeen ? lock.reason || "No settlement hash yet" : "" },
+  ];
+  const goNext = () => {
+    if (!stepDone[active]) return;
+    const next = Math.min(active + 1, rail.length - 1);
+    setActive(next);
+    setFurthest(reached => Math.max(reached, next));
+  };
+  const goBack = () => setActive(current => Math.max(0, current - 1));
 
   return (
-    <div className={`${permitFontClass} ${styles.sheet} permit-root grow`}>
+    <div className={`${styles.sheet} product-root grow`}>
       <div className={styles.masthead}>
         <p className={styles.kicker}>ETHGlobal Agentic Markets</p>
         <h1 className={styles.title}>Clearance Card</h1>
@@ -461,16 +460,12 @@ export const ClearanceDemo = () => {
           </span>
         </div>
       ) : (
-        <div className={styles.holder} data-verified={identity.verified ? "yes" : "no"}>
-          <div className={styles.actorName}>{actorName}</div>
-          <div className={styles.holderMeta}>
-            <span className={styles.metaLabel}>Connected</span>
-            <Address address={connectedAddress} chain={targetNetwork} />
-            <span className={`badge ${identity.verified ? "badge-success" : "badge-warning"}`}>
-              {identity.verified ? kindLabel(identity.kind, identity.label) : "Unverified"}
-            </span>
-            <span className="badge badge-outline">{targetNetwork.name}</span>
-          </div>
+        <div className={`${styles.inset} mb-6 flex flex-wrap items-center gap-2 text-sm`}>
+          <span className={styles.muted}>Connected</span>
+          <Address address={connectedAddress} chain={targetNetwork} />
+          <span className={`badge ${identity.verified ? "badge-success" : "badge-warning"}`}>
+            {identity.verified ? kindLabel(identity.kind, identity.label) : "Unverified"}
+          </span>
         </div>
       )}
 
@@ -494,18 +489,27 @@ export const ClearanceDemo = () => {
       )}
 
       <ol className={styles.rail}>
-        {steps.map(step => (
-          <li key={step.id} className={styles.railItem} data-state={step.state}>
-            <span className={styles.railNo}>{step.id}</span>
-            <div>
-              <div className={styles.railTitle}>{step.title}</div>
-              <div className={styles.railDetail}>{step.detail}</div>
-            </div>
+        {rail.map((step, index) => (
+          <li key={step.title}>
+            <button
+              type="button"
+              className={styles.railItem}
+              data-current={index === active ? "yes" : "no"}
+              data-done={stepDone[index] ? "yes" : "no"}
+              disabled={index > furthest}
+              title={step.result || step.title}
+              onClick={() => {
+                if (index <= furthest) setActive(index);
+              }}
+            >
+              <span className={styles.railTitle}>{step.title}</span>
+              {index <= furthest && step.result ? <span className={styles.railResult}>{step.result}</span> : null}
+            </button>
           </li>
         ))}
       </ol>
 
-      {notice && (
+      {notice && notice.step === active && (
         <div
           className={`alert mb-6 w-full ${notice.tone === "ok" ? "alert-success" : notice.tone === "err" ? "alert-error" : "alert-info"}`}
         >
@@ -514,16 +518,15 @@ export const ClearanceDemo = () => {
       )}
 
       <div className={styles.stack}>
-        <section className={styles.ticket}>
+        <section className={styles.ticket} hidden={active !== 0}>
           <div>
             <h2 className={styles.ticketTitle}>1. Identity gate</h2>
             <p>
               Accounts start unverified (fail closed). On Anvil, a mock verifier lets you present an ENS name or a{" "}
-              <code>.ai</code> Agent ID so the five-step walkthrough stays self-contained. On Sepolia, the card contract
-              reads ENS through the official Universal Resolver{" "}
-              <code className="break-all">{ENS_UNIVERSAL_RESOLVER}</code> (reverse record plus a matching forward
-              resolution — the same upgradeable proxy the official ENS App uses). It cannot <code>eth_call</code> BNB
-              Chain.
+              <code>.ai</code> Agent ID so this walkthrough stays self-contained. On Sepolia, the card contract reads
+              ENS through the official Universal Resolver <code className="break-all">{ENS_UNIVERSAL_RESOLVER}</code>{" "}
+              (reverse record plus a matching forward resolution — the same upgradeable proxy the official ENS App
+              uses). It cannot <code>eth_call</code> BNB Chain.
             </p>
             {connectedAddress && (
               <div className={`${styles.inset} text-sm space-y-2`}>
@@ -561,7 +564,7 @@ export const ClearanceDemo = () => {
             {isLocalNetwork && (
               <div className="flex flex-wrap gap-2">
                 <button
-                  className="btn btn-sm"
+                  className="btn btn-sm btn-outline"
                   disabled={busy !== null}
                   onClick={() => setIdentity(IdentityKind.None, "", "clear")}
                 >
@@ -575,7 +578,7 @@ export const ClearanceDemo = () => {
                   {busy === "ens" ? "Presenting…" : `Present ENS (${DEMO_ENS_LABEL})`}
                 </button>
                 <button
-                  className="btn btn-sm btn-primary"
+                  className="btn btn-sm btn-outline"
                   disabled={busy !== null}
                   onClick={() => setIdentity(IdentityKind.AgentId, DEMO_AGENT_LABEL, "agent")}
                 >
@@ -612,7 +615,7 @@ export const ClearanceDemo = () => {
           </div>
         </section>
 
-        <section className={styles.ticket}>
+        <section className={styles.ticket} hidden={active !== 1}>
           <div>
             <h2 className={styles.ticketTitle}>2. Issue a verified card</h2>
             <p>
@@ -665,11 +668,13 @@ export const ClearanceDemo = () => {
           </div>
         </section>
 
-        <AgentTrade merchantAddress={merchantAddress} />
+        <div hidden={active !== 2}>
+          <AgentTrade merchantAddress={merchantAddress} onOutcome={onAgentOutcome} />
+        </div>
 
-        <section className={styles.ticket}>
+        <section className={styles.ticket} hidden={active !== 3}>
           <div>
-            <h2 className={styles.ticketTitle}>3. Clean payment</h2>
+            <h2 className={styles.ticketTitle}>4. Clean payment</h2>
             <p>
               Pay Merchant A within the remaining cap. The settlement transaction hash is shown and is clickable: the
               local block explorer on Anvil, or Sepolia Etherscan on testnet.
@@ -681,21 +686,23 @@ export const ClearanceDemo = () => {
             <button className="btn btn-primary w-fit" disabled={busy !== null || paymentLocked} onClick={cleanPay}>
               {busy === "pay" ? "Paying…" : "Pay Merchant A"}
             </button>
-            {lock.hash && (
+            {paidSnapshot && (
               <div className={`${styles.inset} text-sm space-y-2`}>
                 <div>
                   Settlement hash:{" "}
-                  <SettlementHashLink hash={lock.hash} chainId={targetNetwork.id} isLocal={isLocalNetwork} />
+                  <SettlementHashLink hash={paidSnapshot.hash} chainId={targetNetwork.id} isLocal={isLocalNetwork} />
                 </div>
-                {lock.settlementId && <div className="break-all opacity-70">Settlement id {lock.settlementId}</div>}
+                {paidSnapshot.settlementId && (
+                  <div className="break-all opacity-70">Settlement id {paidSnapshot.settlementId}</div>
+                )}
               </div>
             )}
           </div>
         </section>
 
-        <section className={styles.ticket}>
+        <section className={styles.ticket} hidden={active !== 4}>
           <div>
-            <h2 className={styles.ticketTitle}>4. Over cap or unlisted payee</h2>
+            <h2 className={styles.ticketTitle}>5. Over cap or unlisted payee</h2>
             <p>
               These paths call the contract&apos;s view check and show the refusal reason here. They do not send a
               payment when the policy rejects it.
@@ -725,9 +732,9 @@ export const ClearanceDemo = () => {
           </div>
         </section>
 
-        <section className={styles.ticket}>
+        <section className={styles.ticket} hidden={active !== 5}>
           <div>
-            <h2 className={styles.ticketTitle}>5. Retry without a settlement hash</h2>
+            <h2 className={styles.ticketTitle}>6. Retry without a settlement hash</h2>
             <p>
               On Anvil, confirmation is immediate, so this step lets you hold a payment before it is submitted. On
               Sepolia, wait for the transaction to confirm to get a clickable explorer hash. While a payment has a
@@ -773,6 +780,19 @@ export const ClearanceDemo = () => {
             )}
           </div>
         </section>
+      </div>
+
+      <div className={styles.nav}>
+        <button type="button" className="btn btn-outline" disabled={active === 0} onClick={goBack}>
+          Back
+        </button>
+        {active < rail.length - 1 ? (
+          <button type="button" className="btn btn-primary" disabled={!stepDone[active]} onClick={goNext}>
+            Continue
+          </button>
+        ) : (
+          <span />
+        )}
       </div>
     </div>
   );

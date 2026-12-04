@@ -174,17 +174,18 @@ Public frontend RPCs (no API key) can be set in `packages/nextjs/.env.local` —
 
 The hosted frontend is at [https://clearance-card.laubolin0816.workers.dev](https://clearance-card.laubolin0816.workers.dev). It talks to the Sepolia contracts below. Rebuild the static export with `NEXT_PUBLIC_IPFS_BUILD=true NEXT_PUBLIC_DEFAULT_CHAIN_ID=11155111 yarn build` in `packages/nextjs` before redeploying the Worker.
 
-### Walk the five-step demo on Sepolia
+### Walk the demo on Sepolia
 
-Open [https://clearance-card.laubolin0816.workers.dev](https://clearance-card.laubolin0816.workers.dev).
+Open [https://clearance-card.laubolin0816.workers.dev](https://clearance-card.laubolin0816.workers.dev). The home page is one URL. One step is on screen at a time. Continue unlocks after that step succeeds. Back returns to an earlier step and does not clear the wallet or the card.
 
 Use a wallet that already has a Sepolia primary ENS name (the ETHGlobal wallet `0x0985d0d169107DdB5F72FBfD53cAe1e28930d17F` is `bolin.eth`) and enough Sepolia ETH for the card cap plus gas (~0.1 ETH at the demo default, plus a little more). Switch the wallet to **Ethereum Sepolia**, open the app, and connect that account. The onchain verifier should show `bolin.eth`. The live BNB Chain Agent ID handle is a read-only check and does not by itself unlock verified issuance.
 
-1. While still unverified (or with a different account that has no primary name), click “Try a verified card while unverified” and read the refusal. The stricter prepaid lane is optional (0.05 ETH, 1 hour, fully funded).
-2. Connect the `bolin.eth` wallet and click “Issue verified card and fund the cap”. Merchant A on Sepolia is the project deployer `0x63E4a3d0a711Ac7bd06F3c652a545BC3923e23B8`.
-3. Pay Merchant A (demo default 0.01 ETH). When the transaction confirms, click the settlement hash — it opens [Sepolia Etherscan](https://sepolia.etherscan.io/).
-4. Click “Pay over cap” and “Pay an unlisted address” (the unlisted payee is `0x000000000000000000000000000000000000dEaD`). The refusal reason is shown; no debit is sent.
-5. Click “Hold a payment (no hash yet)” then “Retry now” to see the UI block. Submit the held payment, then “Replay the same settlement id” to see the onchain refusal.
+1. Identity gate. While still unverified (or with a different account that has no primary name), click “Try a verified card while unverified” and read the refusal. The stricter prepaid lane is optional (0.05 ETH, 1 hour, fully funded). A wallet that is already `bolin.eth` can continue.
+2. Issue a card. Click “Issue verified card and fund the cap”. Merchant A on Sepolia is the project deployer `0x63E4a3d0a711Ac7bd06F3c652a545BC3923e23B8`.
+3. Agent trade. The large name is the connected identity (`bolin.eth` when verified, otherwise “unverified agent”). Run that agent. On the updated Sepolia card this is a Uniswap swap; details are under “Agent swap on Sepolia” below. Anvil has no pool, so that path falls back to a payment, not a swap.
+4. Clean payment. Pay Merchant A (demo default 0.01 ETH). When the transaction confirms, click the settlement hash — it opens [Sepolia Etherscan](https://sepolia.etherscan.io/).
+5. Policy refusals. Click “Pay over cap” and “Pay an unlisted address” (the unlisted payee is `0x000000000000000000000000000000000000dEaD`). The refusal reason is shown; no debit is sent.
+6. No hash, no retry. Click “Hold a payment (no hash yet)” then “Retry now” to see the UI block. Submit the held payment, then “Replay the same settlement id” to see the onchain refusal.
 
 Do not use Anvil account #1 / #2 as merchants on Sepolia. The Binance Agentic Wallet can be connected if you want the UI to show handle `bolin` from BNB Chain; it has no Sepolia ETH and is not the wallet for issuing or paying on this testnet.
 

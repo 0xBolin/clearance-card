@@ -1,12 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Address } from "@scaffold-ui/components";
 import { type Address as AddressType, type Hex, formatEther, keccak256, parseEther, stringToHex } from "viem";
 import { hardhat, sepolia } from "viem/chains";
 import { useAccount, usePublicClient } from "wagmi";
-import styles from "~~/app/_components/permit.module.css";
+import styles from "~~/app/_components/product.module.css";
 import {
   useScaffoldContract,
   useScaffoldReadContract,
@@ -89,7 +89,15 @@ const HashLink = ({ hash, chainId, isLocal }: { hash: Hex; chainId: number; isLo
  * to Merchant A and says so. The prior Sepolia card cannot forward calldata; that path
  * quotes and then stops.
  */
-export const AgentTrade = ({ merchantAddress }: { merchantAddress: AddressType }) => {
+export type AgentOutcome = { hash?: Hex; summary?: string };
+
+export const AgentTrade = ({
+  merchantAddress,
+  onOutcome,
+}: {
+  merchantAddress: AddressType;
+  onOutcome?: (outcome: AgentOutcome) => void;
+}) => {
   const { address: connectedAddress } = useAccount();
   const { targetNetwork } = useTargetNetwork();
   const isLocalNetwork = targetNetwork.id === hardhat.id;
@@ -130,6 +138,12 @@ export const AgentTrade = ({ merchantAddress }: { merchantAddress: AddressType }
   const [settlementId, setSettlementId] = useState<Hex | undefined>();
   const [settlementHash, setSettlementHash] = useState<Hex | undefined>();
   const [receivedLabel, setReceivedLabel] = useState<string | undefined>();
+
+  useEffect(() => {
+    if (!onOutcome) return;
+    if (!settlementHash && !notice) return;
+    onOutcome({ hash: settlementHash, summary: notice ?? undefined });
+  }, [onOutcome, settlementHash, notice]);
 
   const readCheck = async (fn: "checkIssueVerified" | "checkPay" | "checkPayWithCall", args: unknown[]) => {
     if (!deployedCard) throw new Error("ClearanceCard is not deployed. Did you run yarn deploy?");
@@ -436,7 +450,7 @@ export const AgentTrade = ({ merchantAddress }: { merchantAddress: AddressType }
   return (
     <section className={`${styles.ticket} ${styles.ticketFeatured}`}>
       <div>
-        <h2 className={styles.ticketTitle}>Agent trade</h2>
+        <h2 className={styles.ticketTitle}>3. Agent trade</h2>
         <div className={styles.actor} data-verified={identity.verified ? "yes" : "no"}>
           <div className={styles.actorKicker}>Agent</div>
           <div className={styles.actorName}>{agentName}</div>
