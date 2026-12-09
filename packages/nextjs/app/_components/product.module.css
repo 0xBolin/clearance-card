@@ -111,6 +111,14 @@
   color: #f0b90b;
 }
 
+.bar :global(.animate-pulse) {
+  display: none;
+}
+
+:global(.product-root) :global(.text-sui-primary-content) {
+  color: #eaecef;
+}
+
 .sheet {
   width: 100%;
   max-width: 920px;
@@ -186,27 +194,28 @@
   max-width: 1080px;
   padding-top: 8px;
   padding-bottom: 48px;
+  line-height: 1.6;
 }
 
 .flow .ticket,
 .flow .ticketFeatured {
-  padding: 14px 20px 12px;
+  padding: 24px 24px 20px;
 }
 
 .flow .ticketTitle {
-  margin-bottom: 4px;
+  margin-bottom: 8px;
   font-size: 26px;
 }
 
 .flow .ticket p,
 .flow .actorNote {
-  margin: 6px 0;
+  margin: 12px 0;
 }
 
 .flow .inset {
-  margin-top: 8px;
-  margin-bottom: 8px;
-  padding: 10px 12px;
+  margin-top: 16px;
+  margin-bottom: 16px;
+  padding: 16px 18px;
 }
 
 .flow .rail {
@@ -214,7 +223,7 @@
 }
 
 .flow .fine {
-  margin-top: 0;
+  margin-top: 12px;
   margin-bottom: 8px;
 }
 
@@ -231,12 +240,12 @@
 }
 
 .flow .traceList {
-  margin: 2px 0 8px;
+  margin: 12px 0 16px;
 }
 
 .flow .trace {
   gap: 8px;
-  padding: 3px 0;
+  padding: 12px 0;
   font-size: 13px;
 }
 

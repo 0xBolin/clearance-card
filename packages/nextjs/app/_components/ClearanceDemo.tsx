@@ -589,7 +589,7 @@ export const ClearanceDemo = () => {
         ))}
       </ol>
 
-      <div className={`${styles.inset} text-sm space-y-1`}>
+      <div className={`${styles.inset} text-sm space-y-3`}>
         {issuedCard ? (
           <>
             <div>Remaining cap: {formatEther(remaining)} ETH</div>
@@ -732,7 +732,7 @@ export const ClearanceDemo = () => {
                 />
               </label>
             </div>
-            <div className="text-sm space-y-1">
+            <div className="text-sm space-y-3">
               <div>
                 Allowed payee (Merchant A): <Address address={merchantAddress} chain={targetNetwork} />
               </div>
@@ -747,7 +747,7 @@ export const ClearanceDemo = () => {
               {busy === "issue" ? "Issuing…" : "Issue verified card and fund the cap"}
             </button>
             {issuedCard && cardId !== undefined && (
-              <div className={`${styles.inset} text-sm space-y-1`}>
+              <div className={`${styles.inset} text-sm space-y-3`}>
                 <div>
                   <strong>Card #{cardId.toString()}</strong> · {laneLabel(issuedCard.lane)} ·{" "}
                   {issuedCard.identityLabel || "no identity label"}
@@ -880,7 +880,7 @@ export const ClearanceDemo = () => {
               </button>
             </div>
             {(lock.settlementId || lock.reason) && (
-              <div className={`${styles.inset} text-sm space-y-1`}>
+              <div className={`${styles.inset} text-sm space-y-3`}>
                 <div>Status: {lock.status}</div>
                 {lock.settlementId && <div className="break-all">Settlement id {lock.settlementId}</div>}
                 {lock.hash ? (

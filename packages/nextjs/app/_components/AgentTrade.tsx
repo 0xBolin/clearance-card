@@ -498,7 +498,7 @@ export const AgentTrade = ({
         </div>
         {notice && <div className="text-sm whitespace-pre-wrap break-words">{notice}</div>}
         {settlementHash && (
-          <div className={`${styles.inset} text-sm space-y-1`}>
+          <div className={`${styles.inset} text-sm space-y-3`}>
             <div>
               Transaction hash: <HashLink hash={settlementHash} chainId={targetNetwork.id} isLocal={isLocalNetwork} />
             </div>
