@@ -3,15 +3,24 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Address } from "@scaffold-ui/components";
-import { type Address as AddressType, type Hex, formatEther, keccak256, parseEther, stringToHex } from "viem";
+import {
+  type Address as AddressType,
+  type Hex,
+  formatEther,
+  keccak256,
+  parseEther,
+  parseUnits,
+  stringToHex,
+} from "viem";
 import { hardhat, sepolia } from "viem/chains";
-import { useAccount, usePublicClient } from "wagmi";
+import { useAccount, usePublicClient, useReadContract, useWriteContract } from "wagmi";
 import styles from "~~/app/_components/product.module.css";
 import {
   useScaffoldContract,
   useScaffoldReadContract,
   useScaffoldWriteContract,
   useTargetNetwork,
+  useTransactor,
 } from "~~/hooks/scaffold-eth";
 import {
   DEFAULT_SWAP_ETH,
@@ -19,20 +28,24 @@ import {
   SEPOLIA_SWAP_ROUTER_02,
   SEPOLIA_UNIVERSAL_ROUTER,
   SEPOLIA_USDC,
+  SEPOLIA_USDC_DECIMALS,
   isPriorClearanceCard,
 } from "~~/utils/clearance/constants";
 import { formatExpiry, kindLabel, laneLabel, policyMessage } from "~~/utils/clearance/format";
 import {
   type SwapQuote,
   buildSwapCall,
+  buildUsdcToEthMulticall,
   erc20BalanceAbi,
   formatUsdc,
+  quoteBestUsdcToWeth,
   quoteBestWethToUsdc,
+  swapRouterAbi,
 } from "~~/utils/clearance/uniswap";
 import { getBlockExplorerTxLink } from "~~/utils/scaffold-eth";
 
 type TraceLine = { label: string; detail: string; tone: "ok" | "err" | "info" | "wait" };
-type Busy = null | "swap" | "over" | "unlisted" | "replay";
+type Busy = null | "swap" | "over" | "unlisted" | "replay" | "reverse";
 type IdentityData = { verified: boolean; kind: number; label: string };
 type CardData = {
   holder: AddressType;
@@ -110,6 +123,8 @@ export const AgentTrade = ({
   const canRoute = isSepolia && Boolean(cardAddress) && !priorCard;
 
   const { writeContractAsync: writeCard } = useScaffoldWriteContract({ contractName: "ClearanceCard" });
+  const { writeContractAsync: writeWallet } = useWriteContract();
+  const writeTx = useTransactor();
   const { data: identityRaw } = useScaffoldReadContract({
     contractName: "ClearanceCard",
     functionName: "identityOf",
@@ -138,6 +153,19 @@ export const AgentTrade = ({
   const [settlementId, setSettlementId] = useState<Hex | undefined>();
   const [settlementHash, setSettlementHash] = useState<Hex | undefined>();
   const [receivedLabel, setReceivedLabel] = useState<string | undefined>();
+  const [usdcInput, setUsdcInput] = useState("");
+  const [reverseQuote, setReverseQuote] = useState<SwapQuote | undefined>();
+  const [reverseHash, setReverseHash] = useState<Hex | undefined>();
+  const [reverseEthLabel, setReverseEthLabel] = useState<string | undefined>();
+  const [reverseNote, setReverseNote] = useState<string | null>(null);
+  const { data: sepoliaUsdcBalance, refetch: refetchSepoliaUsdc } = useReadContract({
+    address: SEPOLIA_USDC,
+    abi: erc20BalanceAbi,
+    functionName: "balanceOf",
+    args: connectedAddress ? [connectedAddress] : undefined,
+    chainId: sepolia.id,
+    query: { enabled: Boolean(connectedAddress) },
+  });
 
   useEffect(() => {
     if (!onOutcome) return;
@@ -420,6 +448,102 @@ export const AgentTrade = ({
       setNotice(reason);
     });
 
+  const swapUsdcBack = async () => {
+    if (!isSepolia) {
+      setReverseNote("There is no Uniswap pool on this chain. No price is invented.");
+      setReverseQuote(undefined);
+      return;
+    }
+    const holder = connectedAddress;
+    if (!holder) {
+      setReverseNote("Connect a wallet first.");
+      return;
+    }
+    if (!publicClient) {
+      setReverseNote("Sepolia is not connected, so a price cannot be fetched.");
+      return;
+    }
+    let amount: bigint;
+    try {
+      amount = parseUnits(usdcInput.trim(), SEPOLIA_USDC_DECIMALS);
+    } catch {
+      setReverseNote("Enter a USDC amount.");
+      return;
+    }
+    if (amount <= 0n) {
+      setReverseNote("Enter a USDC amount.");
+      return;
+    }
+
+    setBusy("reverse");
+    setReverseNote(null);
+    setReverseHash(undefined);
+    setReverseEthLabel(undefined);
+    try {
+      const quote = await quoteBestUsdcToWeth(publicClient, amount);
+      if (!quote) {
+        setReverseQuote(undefined);
+        setReverseNote("Uniswap returned no ETH for this swap. No swap was sent, and no price was made up.");
+        return;
+      }
+      setReverseQuote(quote);
+
+      const balance = await publicClient.readContract({
+        address: SEPOLIA_USDC,
+        abi: erc20BalanceAbi,
+        functionName: "balanceOf",
+        args: [holder],
+      });
+      if (balance < amount) {
+        setReverseNote("This wallet does not have that much Sepolia USDC. No swap was sent.");
+        return;
+      }
+
+      const allowance = await publicClient.readContract({
+        address: SEPOLIA_USDC,
+        abi: erc20BalanceAbi,
+        functionName: "allowance",
+        args: [holder, SEPOLIA_SWAP_ROUTER_02],
+      });
+      if (allowance < amount) {
+        const approveHash = await writeTx(() =>
+          writeWallet({
+            address: SEPOLIA_USDC,
+            abi: erc20BalanceAbi,
+            functionName: "approve",
+            args: [SEPOLIA_SWAP_ROUTER_02, amount],
+            chainId: sepolia.id,
+          }),
+        );
+        if (!approveHash) throw new Error("The wallet returned no approval hash.");
+      }
+
+      const calls = buildUsdcToEthMulticall(holder, quote);
+      const before = await publicClient.getBalance({ address: holder });
+      const hash = await writeTx(() =>
+        writeWallet({
+          address: SEPOLIA_SWAP_ROUTER_02,
+          abi: swapRouterAbi,
+          functionName: "multicall",
+          args: [calls],
+          chainId: sepolia.id,
+        }),
+      );
+      if (!hash) throw new Error("The wallet returned no transaction hash.");
+      const receipt = await publicClient.getTransactionReceipt({ hash });
+      const after = await publicClient.getBalance({ address: holder });
+      const gas = receipt.gasUsed * receipt.effectiveGasPrice;
+      const received = after + gas > before ? after + gas - before : 0n;
+      setReverseHash(hash);
+      setReverseEthLabel(`${formatEther(received)} ETH`);
+      await refetchSepoliaUsdc();
+    } catch (error) {
+      setReverseNote(policyMessage(error));
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const plan: TraceLine[] = [
     { label: "1. Identity", detail: `Check the name for ${agentName}.`, tone: "info" },
     { label: "2. Card", detail: "Check the cap, the expiry, and who can be paid.", tone: "info" },
@@ -450,22 +574,22 @@ export const AgentTrade = ({
 
   return (
     <section className={`${styles.ticket} ${styles.ticketFeatured}`}>
-      <div>
+      <div className={styles.blocks}>
         <h2 className={styles.ticketTitle}>3. Agent trade</h2>
-        <div className={styles.actor} data-verified={identity.verified ? "yes" : "no"}>
+        <div className={`${styles.actor} ${styles.blocks}`} data-verified={identity.verified ? "yes" : "no"}>
           <div className={styles.actorKicker}>Agent</div>
           <div className={styles.actorName}>{agentName}</div>
           <p className={styles.actorNote}>
             {identity.verified
               ? `${kindLabel(identity.kind, identity.label)} is the name for this trade.`
               : "This wallet is not verified. The trade uses the same check as issuing a verified card."}
-            {connectedAddress ? (
-              <>
-                {" "}
-                Wallet <Address address={connectedAddress} chain={targetNetwork} />
-              </>
-            ) : null}
           </p>
+          {connectedAddress ? (
+            <div className={styles.row}>
+              <span>Wallet</span>
+              <Address address={connectedAddress} chain={targetNetwork} />
+            </div>
+          ) : null}
         </div>
         <p className="text-sm">
           {canRoute
@@ -482,7 +606,7 @@ export const AgentTrade = ({
             </li>
           ))}
         </ol>
-        <div className="flex flex-wrap gap-2">
+        <div className={styles.row}>
           <button className="btn btn-primary" disabled={busy !== null} onClick={runAgent}>
             {busy === "swap" ? "Agent working…" : `Run ${agentName}`}
           </button>
@@ -498,7 +622,7 @@ export const AgentTrade = ({
         </div>
         {notice && <div className="text-sm whitespace-pre-wrap break-words">{notice}</div>}
         {settlementHash && (
-          <div className={`${styles.inset} text-sm space-y-3`}>
+          <div className={`${styles.inset} ${styles.blocks} text-sm`}>
             <div>
               Transaction hash: <HashLink hash={settlementHash} chainId={targetNetwork.id} isLocal={isLocalNetwork} />
             </div>
@@ -509,6 +633,48 @@ export const AgentTrade = ({
               </div>
             )}
           </div>
+        )}
+        {isSepolia ? (
+          <div className={styles.blocks}>
+            <div>
+              Sepolia USDC in this wallet:{" "}
+              {connectedAddress
+                ? sepoliaUsdcBalance !== undefined
+                  ? formatUsdc(sepoliaUsdcBalance)
+                  : "Checking…"
+                : "Connect a wallet."}
+            </div>
+            <div className={styles.row}>
+              <span className="label-text">USDC</span>
+              <input
+                className="input input-bordered"
+                inputMode="decimal"
+                value={usdcInput}
+                onChange={event => setUsdcInput(event.target.value)}
+                aria-label="USDC amount"
+              />
+              <button type="button" className="btn btn-outline" disabled={busy !== null} onClick={swapUsdcBack}>
+                {busy === "reverse" ? "Swapping…" : "Swap USDC back to ETH"}
+              </button>
+            </div>
+            {reverseQuote && (
+              <div>
+                {formatUsdc(reverseQuote.amountIn)} for {formatEther(reverseQuote.amountOut)} ETH. At least{" "}
+                {formatEther(reverseQuote.amountOutMinimum)} ETH (5% slippage).
+              </div>
+            )}
+            {reverseHash && (
+              <div className={styles.blocks}>
+                <div>
+                  Transaction hash: <HashLink hash={reverseHash} chainId={targetNetwork.id} isLocal={isLocalNetwork} />
+                </div>
+                {reverseEthLabel && <div>ETH received: {reverseEthLabel}</div>}
+              </div>
+            )}
+            {reverseNote && <div className="whitespace-pre-wrap break-words">{reverseNote}</div>}
+          </div>
+        ) : (
+          <p>There is no Uniswap pool on this chain. No price is invented.</p>
         )}
         <div className={styles.fine}>
           Swap router {SEPOLIA_SWAP_ROUTER_02}. Pool fee 0.3%. USDC {SEPOLIA_USDC}.

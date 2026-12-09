@@ -118,3 +118,48 @@
 .link:hover {
   opacity: 80%;
 }
+
+/* Site-owned overlays. The wallet extension's own panel is not one of these. */
+.cc-popup {
+  background: #161a1e;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+}
+
+.cc-popup a,
+.cc-popup :where(.link) {
+  color: #f0b90b;
+}
+
+.cc-popup .cc-popup-close,
+.cc-popup .btn-ghost {
+  color: #ffffff;
+}
+
+.cc-popup .loading {
+  color: #ffffff;
+}
+
+.cc-popup .menu li > *,
+.cc-popup.menu li > * {
+  color: #ffffff;
+}
+
+.cc-popup .menu li > *:hover,
+.cc-popup.menu li > *:hover {
+  background: rgba(240, 185, 11, 0.12);
+  color: #f0b90b;
+}
+
+.cc-popup .alert {
+  background: #0b0e11;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.cc-popup .input {
+  background: #0b0e11;
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.16);
+}

@@ -286,7 +286,7 @@
 
 .rail {
   display: flex;
-  gap: 8px;
+  gap: 12px;
   margin: 0 0 28px;
   padding: 0;
   overflow-x: auto;
@@ -661,6 +661,87 @@
 .foot :global(.link:hover),
 .foot :global(a:hover) {
   color: #f0b90b;
+}
+
+.blocks {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 16px;
+  width: 100%;
+}
+
+.blocks > :global(.btn),
+.blocks > button {
+  align-self: flex-start;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 12px;
+  row-gap: 16px;
+}
+
+.addressStack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.fieldGrid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px 12px;
+  width: 100%;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  min-width: 0;
+}
+
+.field :global(.input) {
+  width: 100%;
+}
+
+.blocks .masthead,
+.blocks .kicker,
+.blocks .title,
+.blocks .lede,
+.blocks .ticketTitle,
+.blocks .fine,
+.blocks .inset,
+.blocks .actor,
+.blocks .actorName,
+.blocks .actorNote,
+.blocks .traceList,
+.blocks .nav,
+.blocks .rail,
+.blocks p,
+.flow .blocks p,
+.flow .blocks .ticketTitle,
+.flow .blocks .fine,
+.flow .blocks .inset,
+.flow .blocks .actor,
+.flow .blocks .actorNote,
+.flow .blocks .traceList,
+.flow .blocks .nav,
+.flow .blocks .rail,
+.cover .blocks p,
+.blocks > :global(.alert) {
+  margin: 0;
+}
+
+@media (min-width: 640px) {
+  .fieldGrid {
+    grid-template-columns: 1fr 1fr;
+  }
 }
 
 @media (max-width: 860px) {

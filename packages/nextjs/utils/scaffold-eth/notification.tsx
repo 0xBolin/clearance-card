@@ -23,11 +23,11 @@ type NotificationOptions = {
 };
 
 const ENUM_STATUSES = {
-  success: <CheckCircleIcon className="w-7 text-success" />,
-  loading: <span className="w-6 loading loading-spinner"></span>,
-  error: <ExclamationCircleIcon className="w-7 text-error" />,
-  info: <InformationCircleIcon className="w-7 text-info" />,
-  warning: <ExclamationTriangleIcon className="w-7 text-warning" />,
+  success: <CheckCircleIcon className="w-7" style={{ color: "#34eeb6" }} />,
+  loading: <span className="w-6 loading loading-spinner" style={{ color: "#ffffff" }}></span>,
+  error: <ExclamationCircleIcon className="w-7" style={{ color: "#ff8863" }} />,
+  info: <InformationCircleIcon className="w-7" style={{ color: "#93bbfb" }} />,
+  warning: <ExclamationTriangleIcon className="w-7" style={{ color: "#ffcf72" }} />,
 };
 
 const DEFAULT_DURATION = 3000;
@@ -46,7 +46,7 @@ const Notification = ({
   return toast.custom(
     (t: Toast) => (
       <div
-        className={`flex flex-row items-start justify-between max-w-sm shadow-center shadow-accent bg-base-200 p-4 transform-gpu relative transition-all duration-500 ease-in-out space-x-2
+        className={`cc-popup flex flex-row items-start justify-between max-w-sm p-4 transform-gpu relative transition-all duration-500 ease-in-out gap-3
         ${
           position.substring(0, 3) == "top"
             ? `hover:translate-y-1 ${t.visible ? "top-0" : "-top-96"}`
@@ -57,7 +57,7 @@ const Notification = ({
         <div className={`overflow-x-hidden break-words whitespace-pre-line ${icon ? "mt-1" : ""}`}>{content}</div>
 
         <div className={`cursor-pointer text-lg ${icon ? "mt-1" : ""}`} onClick={() => toast.dismiss(t.id)}>
-          <XMarkIcon className="w-6 cursor-pointer" onClick={() => toast.remove(t.id)} />
+          <XMarkIcon className="cc-popup-close w-6 cursor-pointer" onClick={() => toast.remove(t.id)} />
         </div>
       </div>
     ),

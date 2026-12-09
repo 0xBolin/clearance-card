@@ -486,8 +486,8 @@ export const ClearanceDemo = () => {
     return (
       <div className={`${styles.sheet} ${styles.cover} product-demo product-root grow`}>
         <div className={styles.coverStage}>
-          <div className={styles.coverCopy}>
-            <div className={styles.masthead}>
+          <div className={`${styles.coverCopy} ${styles.blocks}`}>
+            <div className={`${styles.masthead} ${styles.blocks}`}>
               <p className={styles.kicker}>Payment permission for one agent job</p>
               <h1 className={styles.title}>Clearance Card</h1>
               <p className={styles.lede}>
@@ -497,16 +497,16 @@ export const ClearanceDemo = () => {
                 not been paid before.
               </p>
             </div>
-            <div className={`${styles.inset} text-sm space-y-3`}>
+            <div className={`${styles.inset} ${styles.blocks} text-sm`}>
               <div className="break-all">
                 Contract on Ethereum Sepolia:{" "}
                 <a className="link" href={`https://sepolia.etherscan.io/address/${SEPOLIA_CLEARANCE_CARD}`}>
                   {SEPOLIA_CLEARANCE_CARD}
                 </a>
               </div>
-              <div>
+              <div className={styles.blocks}>
                 <div>Skill for your agent</div>
-                <div className="mt-2 flex flex-wrap items-center gap-2">
+                <div className={styles.row}>
                   <pre className="m-0 min-w-0 flex-1 overflow-x-auto">
                     <code>npx skills add https://clearance-card.laubolin0816.workers.dev</code>
                   </pre>
@@ -530,7 +530,7 @@ export const ClearanceDemo = () => {
                   skill. It does not connect a wallet.
                 </p>
               </div>
-              <div>
+              <div className={styles.blocks}>
                 <div>Example</div>
                 <button
                   type="button"
@@ -559,9 +559,9 @@ export const ClearanceDemo = () => {
   }
 
   return (
-    <div className={`${styles.sheet} ${styles.flow} product-demo product-root grow`}>
+    <div className={`${styles.sheet} ${styles.flow} ${styles.blocks} product-demo product-root grow`}>
       {!connectedAddress ? (
-        <div className="alert alert-info mb-6">
+        <div className="alert alert-info">
           <span>
             Connect a wallet to start. For the Sepolia demo, switch the wallet to <strong>Ethereum Sepolia</strong> and
             connect the account whose primary name is <code>bolin.eth</code>. On the local Anvil chain, use Connect
@@ -569,7 +569,7 @@ export const ClearanceDemo = () => {
           </span>
         </div>
       ) : (
-        <div className={`${styles.inset} mb-6 flex flex-wrap items-center gap-2 text-sm`}>
+        <div className={`${styles.inset} ${styles.row} text-sm`}>
           <span className={styles.muted}>Connected</span>
           <Address address={connectedAddress} chain={targetNetwork} />
           <span className={`badge ${identity.verified ? "badge-success" : "badge-warning"}`}>
@@ -579,7 +579,7 @@ export const ClearanceDemo = () => {
       )}
 
       {connectedAddress && !isLocalNetwork && chain && chain.id !== sepolia.id && (
-        <div className="alert alert-warning mb-6">
+        <div className="alert alert-warning">
           <span>
             This wallet is not on Ethereum Sepolia. Switch to Ethereum Sepolia in the wallet to use the deployed card.
           </span>
@@ -615,13 +615,13 @@ export const ClearanceDemo = () => {
         ))}
       </ol>
 
-      <div className={`${styles.inset} text-sm space-y-3`}>
+      <div className={`${styles.inset} ${styles.blocks} text-sm`}>
         {issuedCard ? (
           <>
             <div>Remaining cap: {formatEther(remaining)} ETH</div>
             <div>Expiry: {formatExpiry(issuedCard.expiry)}</div>
-            <div className="break-all">
-              Allowed payees:{" "}
+            <div className={styles.addressStack}>
+              <div>Allowed payees:</div>
               {issuedCard.allowlist.map(payee => (
                 <Address key={payee} address={payee} chain={targetNetwork} />
               ))}
@@ -635,7 +635,7 @@ export const ClearanceDemo = () => {
 
       {notice && notice.step === active && (
         <div
-          className={`alert mb-6 w-full ${notice.tone === "ok" ? "alert-success" : notice.tone === "err" ? "alert-error" : "alert-info"}`}
+          className={`alert w-full ${notice.tone === "ok" ? "alert-success" : notice.tone === "err" ? "alert-error" : "alert-info"}`}
         >
           <span className="whitespace-pre-wrap break-words">{notice.text}</span>
         </div>
@@ -643,7 +643,7 @@ export const ClearanceDemo = () => {
 
       <div className={styles.stack}>
         <section className={styles.ticket} hidden={active !== 0}>
-          <div>
+          <div className={styles.blocks}>
             <h2 className={styles.ticketTitle}>1. Identity</h2>
             <p>
               This wallet starts unverified. On Sepolia, a primary ENS name can unlock a verified card. The{" "}
@@ -656,7 +656,7 @@ export const ClearanceDemo = () => {
               </p>
             )}
             {connectedAddress && (
-              <div className={`${styles.inset} text-sm space-y-2`}>
+              <div className={`${styles.inset} ${styles.blocks} text-sm`}>
                 <div>
                   <strong>BNB Chain Agent ID</strong> <code className="break-all">{SPACE_ID_AGENT_NFT}</code>. This is a
                   live read in the browser. It is not a bridge.
@@ -688,7 +688,7 @@ export const ClearanceDemo = () => {
               </div>
             )}
             {isLocalNetwork && (
-              <div className="flex flex-wrap gap-2">
+              <div className={styles.row}>
                 <button
                   className="btn btn-sm btn-outline"
                   disabled={busy !== null}
@@ -741,15 +741,15 @@ export const ClearanceDemo = () => {
         </section>
 
         <section className={styles.ticket} hidden={active !== 1}>
-          <div>
+          <div className={styles.blocks}>
             <h2 className={styles.ticketTitle}>2. Issue a card</h2>
             <p>Issue a verified card. Fund the spending cap. Choose who can be paid.</p>
-            <div className="grid sm:grid-cols-2 gap-3">
-              <label className="form-control">
+            <div className={styles.fieldGrid}>
+              <label className={styles.field}>
                 <span className="label-text">Cap (ETH)</span>
                 <input className="input input-bordered" value={capInput} onChange={e => setCapInput(e.target.value)} />
               </label>
-              <label className="form-control">
+              <label className={styles.field}>
                 <span className="label-text">Duration (hours)</span>
                 <input
                   className="input input-bordered"
@@ -758,13 +758,14 @@ export const ClearanceDemo = () => {
                 />
               </label>
             </div>
-            <div className="text-sm space-y-3">
-              <div>
-                Allowed payee (Merchant A): <Address address={merchantAddress} chain={targetNetwork} />
+            <div className={`${styles.blocks} text-sm`}>
+              <div className={styles.row}>
+                <span>Allowed payee (Merchant A):</span>
+                <Address address={merchantAddress} chain={targetNetwork} />
               </div>
               {verifiedAllowlist(targetNetwork.id, clearance?.address, merchantAddress).length > 1 && (
-                <div>
-                  Also allowed for the swap (Uniswap router):{" "}
+                <div className={styles.row}>
+                  <span>Also allowed for the swap (Uniswap router):</span>
                   <Address address={SEPOLIA_SWAP_ROUTER_02} chain={targetNetwork} />
                 </div>
               )}
@@ -773,7 +774,7 @@ export const ClearanceDemo = () => {
               {busy === "issue" ? "Issuing…" : "Issue verified card and fund the cap"}
             </button>
             {issuedCard && cardId !== undefined && (
-              <div className={`${styles.inset} text-sm space-y-3`}>
+              <div className={`${styles.inset} ${styles.blocks} text-sm`}>
                 <div>
                   <strong>Card #{cardId.toString()}</strong> · {laneLabel(issuedCard.lane)} ·{" "}
                   {issuedCard.identityLabel || "no identity label"}
@@ -795,7 +796,7 @@ export const ClearanceDemo = () => {
         </div>
 
         <section className={styles.ticket} hidden={active !== 3}>
-          <div>
+          <div className={styles.blocks}>
             <h2 className={styles.ticketTitle}>4. Payment</h2>
             <p>
               Pay 0.01 ETH to Merchant A. The payment must stay inside the cap and on the allowed list. The transaction
@@ -808,13 +809,13 @@ export const ClearanceDemo = () => {
                   " This card cannot cover the payment. Continue stays off until a new card's payment has a transaction hash."}
               </p>
             )}
-            <label className="form-control max-w-xs">
+            <div className={styles.row}>
               <span className="label-text">Amount (ETH)</span>
               <input className="input input-bordered" value={payAmount} onChange={e => setPayAmount(e.target.value)} />
-            </label>
-            <button className="btn btn-primary w-fit" disabled={busy !== null || paymentLocked} onClick={cleanPay}>
-              {busy === "pay" ? "Paying…" : "Pay Merchant A"}
-            </button>
+              <button className="btn btn-primary w-fit" disabled={busy !== null || paymentLocked} onClick={cleanPay}>
+                {busy === "pay" ? "Paying…" : "Pay Merchant A"}
+              </button>
+            </div>
             {issuedCard && !payCovered && (
               <button
                 type="button"
@@ -828,7 +829,7 @@ export const ClearanceDemo = () => {
               </button>
             )}
             {paidSnapshot && (
-              <div className={`${styles.inset} text-sm space-y-2`}>
+              <div className={`${styles.inset} ${styles.blocks} text-sm`}>
                 <div>
                   Transaction hash:{" "}
                   <SettlementHashLink hash={paidSnapshot.hash} chainId={targetNetwork.id} isLocal={isLocalNetwork} />
@@ -842,13 +843,13 @@ export const ClearanceDemo = () => {
         </section>
 
         <section className={styles.ticket} hidden={active !== 4}>
-          <div>
+          <div className={styles.blocks}>
             <h2 className={styles.ticketTitle}>5. Refusals</h2>
             <p>
               Try a payment over the cap, or to an address that is not on the list. The refusal stays on this page, with
               the reason. If the card refuses, no payment is sent.
             </p>
-            <div className="flex flex-wrap gap-2">
+            <div className={styles.row}>
               <button
                 className="btn btn-outline btn-error"
                 disabled={busy !== null || paymentLocked}
@@ -866,14 +867,15 @@ export const ClearanceDemo = () => {
                 {busy === "unlisted" ? "Checking…" : "Pay an unlisted address"}
               </button>
             </div>
-            <div className="text-sm opacity-70">
-              Address used here. It is not Merchant A: <Address address={unlistedAddress} chain={targetNetwork} />
+            <div className={`${styles.row} text-sm opacity-70`}>
+              <span>Address used here. It is not Merchant A:</span>
+              <Address address={unlistedAddress} chain={targetNetwork} />
             </div>
           </div>
         </section>
 
         <section className={styles.ticket} hidden={active !== 5}>
-          <div>
+          <div className={styles.blocks}>
             <h2 className={styles.ticketTitle}>6. Retry</h2>
             <p>
               A payment cannot be retried until it has a transaction hash. Replaying the same payment after it has a
@@ -883,7 +885,7 @@ export const ClearanceDemo = () => {
               On the local chain, hold a payment here before you submit it. On Sepolia, wait until the transaction
               confirms. The hash then opens in the explorer.
             </p>
-            <div className="flex flex-wrap gap-2">
+            <div className={styles.row}>
               <button className="btn btn-outline" disabled={busy !== null} onClick={holdPayment}>
                 Hold a payment (no hash yet)
               </button>
@@ -906,7 +908,7 @@ export const ClearanceDemo = () => {
               </button>
             </div>
             {(lock.settlementId || lock.reason) && (
-              <div className={`${styles.inset} text-sm space-y-3`}>
+              <div className={`${styles.inset} ${styles.blocks} text-sm`}>
                 <div>Status: {lock.status}</div>
                 {lock.settlementId && <div className="break-all">Settlement id {lock.settlementId}</div>}
                 {lock.hash ? (

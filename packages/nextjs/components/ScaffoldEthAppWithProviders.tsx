@@ -1,10 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { RainbowKitProvider, darkTheme, lightTheme } from "@rainbow-me/rainbowkit";
+import { RainbowKitProvider, darkTheme } from "@rainbow-me/rainbowkit";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AppProgressBar as ProgressBar } from "next-nprogress-bar";
-import { useTheme } from "next-themes";
 import { Toaster } from "react-hot-toast";
 import { WagmiProvider } from "wagmi";
 import { Footer } from "~~/components/Footer";
@@ -33,22 +31,36 @@ export const queryClient = new QueryClient({
   },
 });
 
+const baseWalletTheme = darkTheme({
+  accentColor: "#F0B90B",
+  accentColorForeground: "#0B0E11",
+  borderRadius: "medium",
+  fontStack: "system",
+});
+
+const walletTheme = {
+  ...baseWalletTheme,
+  colors: {
+    ...baseWalletTheme.colors,
+    modalBackground: "#161a1e",
+    modalText: "#ffffff",
+    modalBorder: "rgba(255, 255, 255, 0.08)",
+    closeButton: "#ffffff",
+    generalBorder: "rgba(255, 255, 255, 0.08)",
+    connectButtonBackground: "#161a1e",
+  },
+  radii: {
+    ...baseWalletTheme.radii,
+    modal: "16px",
+    modalMobile: "16px",
+  },
+};
+
 export const ScaffoldEthAppWithProviders = ({ children }: { children: React.ReactNode }) => {
-  const { resolvedTheme } = useTheme();
-  const isDarkMode = resolvedTheme === "dark";
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
   return (
     <WagmiProvider config={wagmiConfig}>
       <QueryClientProvider client={queryClient}>
-        <RainbowKitProvider
-          avatar={BlockieAvatar}
-          theme={mounted ? (isDarkMode ? darkTheme() : lightTheme()) : lightTheme()}
-        >
+        <RainbowKitProvider avatar={BlockieAvatar} theme={walletTheme}>
           <ProgressBar height="3px" color="#F0B90B" />
           <ScaffoldEthApp>{children}</ScaffoldEthApp>
         </RainbowKitProvider>
