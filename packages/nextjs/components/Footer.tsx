@@ -41,7 +41,7 @@ export const Footer = () => {
             </>
           )}
         </div>
-        <SwitchTheme className={`pointer-events-auto ${isLocalNetwork ? "self-end md:self-auto" : ""}`} />
+        {!demo && <SwitchTheme className={`pointer-events-auto ${isLocalNetwork ? "self-end md:self-auto" : ""}`} />}
       </div>
       {!demo && (
         <div className="w-full">

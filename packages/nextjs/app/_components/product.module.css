@@ -1,7 +1,7 @@
 .bar,
 .sheet,
 .foot {
-  color: #1d1d1f;
+  color: #ffffff;
   font-family:
     ui-sans-serif,
     system-ui,
@@ -11,8 +11,15 @@
     sans-serif;
 }
 
-:global(body:has(.product-root)) {
-  background: #f5f5f7;
+:global(html:has(.product-demo)),
+:global(body:has(.product-demo)) {
+  background: #0b0e11;
+  color: #ffffff;
+  color-scheme: dark;
+}
+
+:global(body:has(.product-demo) main) {
+  background: #0b0e11;
 }
 
 .bar {
@@ -25,17 +32,26 @@
   gap: 16px;
   min-height: 56px;
   padding: 10px 22px;
-  background: rgba(255, 255, 255, 0.84);
-  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
-  backdrop-filter: saturate(180%) blur(20px);
+  background: #0b0e11;
+  border-bottom: 1px solid rgba(240, 185, 11, 0.22);
 }
 
 .wordmark {
-  color: #1d1d1f;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #ffffff;
   font-size: 17px;
   font-weight: 600;
   letter-spacing: -0.02em;
   text-decoration: none;
+}
+
+.logo {
+  display: block;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
 }
 
 .barEnd {
@@ -43,10 +59,11 @@
   align-items: center;
   gap: 10px;
   min-width: 0;
+  color: rgba(255, 255, 255, 0.66);
 }
 
 .network {
-  color: #6e6e73;
+  color: rgba(255, 255, 255, 0.66);
   font-size: 13px;
   white-space: nowrap;
 }
@@ -54,20 +71,44 @@
 .bar :global(.btn) {
   border-radius: 980px;
   box-shadow: none;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .bar :global(.btn-primary) {
-  background: #0071e3;
-  border-color: #0071e3;
-  color: #fff;
+  background: #f0b90b;
+  border-color: #f0b90b;
+  color: #0b0e11;
 }
 
 .bar :global(.btn-primary:hover),
 .bar :global(.btn-primary:focus) {
-  background: #0077ed;
-  border-color: #0077ed;
-  color: #fff;
+  background: #f0b90b;
+  border-color: #f0b90b;
+  color: #0b0e11;
+}
+
+.bar :global(.btn-secondary) {
+  background: #0b0e11;
+  border-color: rgba(240, 185, 11, 0.7);
+  color: #ffffff;
+}
+
+.bar :global(.btn-secondary:hover) {
+  background: #161a1e;
+  border-color: #f0b90b;
+  color: #ffffff;
+}
+
+.bar :global(.dropdown-content),
+.bar :global(.menu) {
+  background: #161a1e;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.bar :global(.menu li > *:hover) {
+  background: rgba(240, 185, 11, 0.12);
+  color: #f0b90b;
 }
 
 .sheet {
@@ -80,12 +121,65 @@
 }
 
 .cover {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   display: flex;
-  flex-direction: column;
-  justify-content: center;
-  min-height: calc(100dvh - 148px);
-  padding-top: 32px;
-  padding-bottom: 80px;
+  align-items: center;
+  max-width: none;
+  margin: 0;
+  padding: 32px 6vw 80px;
+  min-height: calc(100dvh - 120px);
+  background: #0b0e11;
+}
+
+.cover::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(ellipse 52% 46% at 74% 42%, rgba(240, 185, 11, 0.26), transparent 68%),
+    linear-gradient(rgba(240, 185, 11, 0.09) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(240, 185, 11, 0.09) 1px, transparent 1px);
+  background-size:
+    auto,
+    28px 28px,
+    28px 28px;
+}
+
+.cover::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.14;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.coverStage {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(240px, 420px);
+  align-items: center;
+  gap: 40px;
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+}
+
+.coverCopy {
+  min-width: 0;
+}
+
+.coverCard {
+  display: block;
+  width: 100%;
+  height: auto;
+  justify-self: end;
 }
 
 .flow {
@@ -157,7 +251,7 @@
 
 .kicker {
   margin: 0 0 8px;
-  color: #6e6e73;
+  color: #f0b90b;
   font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -166,7 +260,7 @@
 
 .title {
   margin: 0;
-  color: #1d1d1f;
+  color: #ffffff;
   font-size: clamp(40px, 6vw, 52px);
   font-weight: 600;
   letter-spacing: -0.03em;
@@ -176,7 +270,7 @@
 .lede {
   max-width: 40rem;
   margin: 16px 0 0;
-  color: #6e6e73;
+  color: rgba(255, 255, 255, 0.66);
   font-size: 19px;
   line-height: 1.45;
 }
@@ -200,21 +294,25 @@
   min-width: 0;
   padding: 10px 4px 0;
   border: 0;
-  border-top: 2px solid rgba(0, 0, 0, 0.1);
+  border-top: 2px solid rgba(255, 255, 255, 0.16);
   background: transparent;
-  color: #6e6e73;
+  color: rgba(255, 255, 255, 0.45);
   text-align: left;
   cursor: pointer;
 }
 
 .railItem[data-current="yes"] {
-  border-top-color: #0071e3;
-  color: #1d1d1f;
+  border-top-color: #f0b90b;
+  color: #ffffff;
 }
 
 .railItem[data-done="yes"] {
-  border-top-color: #1d1d1f;
-  color: #1d1d1f;
+  border-top-color: rgba(255, 255, 255, 0.72);
+  color: #ffffff;
+}
+
+.railItem[data-current="yes"][data-done="yes"] {
+  border-top-color: #f0b90b;
 }
 
 .railItem:disabled {
@@ -234,7 +332,7 @@
   display: -webkit-box;
   margin-top: 2px;
   overflow: hidden;
-  color: #6e6e73;
+  color: rgba(255, 255, 255, 0.66);
   font-size: 12px;
   font-weight: 500;
   letter-spacing: -0.01em;
@@ -255,38 +353,44 @@
 
 .ticket,
 .ticketFeatured {
-  background: #fff;
-  border: 1px solid rgba(0, 0, 0, 0.06);
+  background: #161a1e;
+  border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 20px;
-  box-shadow: 0 2px 16px rgba(0, 0, 0, 0.04);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
   padding: 32px 32px 28px;
 }
 
 .ticketTitle {
   margin: 0 0 8px;
-  color: #1d1d1f;
+  color: #ffffff;
   font-size: 32px;
   font-weight: 600;
   letter-spacing: -0.025em;
   line-height: 1.1;
 }
 
+.ticket p,
+.ticket :global(strong) {
+  color: #ffffff;
+}
+
 .ticket p {
   margin: 12px 0;
-  color: #1d1d1f;
 }
 
 .muted,
 .ticket :global(.opacity-70),
 .ticket :global(.opacity-80) {
-  color: #6e6e73;
+  color: rgba(255, 255, 255, 0.66);
 }
 
 .inset {
   margin-top: 16px;
   padding: 16px 18px;
-  background: #f5f5f7;
+  background: #0b0e11;
+  border: 1px solid rgba(255, 255, 255, 0.06);
   border-radius: 16px;
+  color: #ffffff;
 }
 
 .actor {
@@ -294,7 +398,7 @@
 }
 
 .actorKicker {
-  color: #6e6e73;
+  color: #f0b90b;
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.08em;
@@ -303,7 +407,7 @@
 
 .actorName {
   margin-top: 4px;
-  color: #1d1d1f;
+  color: #ffffff;
   font-size: clamp(36px, 6vw, 48px);
   font-weight: 600;
   letter-spacing: -0.03em;
@@ -314,7 +418,7 @@
 .actorNote {
   max-width: 40rem;
   margin: 10px 0 0;
-  color: #6e6e73;
+  color: rgba(255, 255, 255, 0.66);
   font-size: 17px;
 }
 
@@ -329,16 +433,17 @@
   grid-template-columns: 132px 1fr;
   gap: 12px;
   padding: 12px 0;
-  border-top: 1px solid rgba(0, 0, 0, 0.08);
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
   font-size: 15px;
+  color: #ffffff;
 }
 
 .trace[data-tone="err"] {
-  color: #b42318;
+  color: #ff8f7a;
 }
 
 .traceLabel {
-  color: #6e6e73;
+  color: rgba(255, 255, 255, 0.66);
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -347,7 +452,7 @@
 
 .fine {
   margin-top: 16px;
-  color: #6e6e73;
+  color: rgba(255, 255, 255, 0.66);
   font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
   font-size: 12px;
   overflow-wrap: anywhere;
@@ -367,68 +472,72 @@
 }
 
 .sheet :global(.link),
-.sheet :global(a.link) {
-  color: #0071e3;
+.sheet :global(a.link),
+.sheet :global(.link-primary) {
+  color: #f0b90b;
   text-decoration-color: transparent;
 }
 
-.sheet :global(.link:hover) {
+.sheet :global(.link:hover),
+.sheet :global(a.link:hover) {
+  color: #f0b90b;
   text-decoration: underline;
 }
 
 .sheet :global(.btn) {
   border-radius: 980px;
   box-shadow: none;
-  font-weight: 500;
+  font-weight: 600;
   letter-spacing: -0.01em;
   text-transform: none;
 }
 
 .sheet :global(.btn-primary) {
-  background: #0071e3;
-  border-color: #0071e3;
-  color: #fff;
+  background: #f0b90b;
+  border-color: #f0b90b;
+  color: #0b0e11;
 }
 
 .sheet :global(.btn-primary:hover),
 .sheet :global(.btn-primary:focus) {
-  background: #0077ed;
-  border-color: #0077ed;
-  color: #fff;
+  background: #f0b90b;
+  border-color: #f0b90b;
+  color: #0b0e11;
 }
 
 .sheet :global(.btn-outline),
 .sheet :global(.btn-ghost) {
-  background: #fff;
-  border-color: rgba(0, 0, 0, 0.14);
-  color: #1d1d1f;
+  background: transparent;
+  border-color: rgba(240, 185, 11, 0.7);
+  color: #ffffff;
 }
 
-.sheet :global(.btn-outline:hover) {
-  background: #f5f5f7;
-  border-color: rgba(0, 0, 0, 0.2);
-  color: #1d1d1f;
+.sheet :global(.btn-outline:hover),
+.sheet :global(.btn-ghost:hover) {
+  background: rgba(240, 185, 11, 0.12);
+  border-color: #f0b90b;
+  color: #ffffff;
 }
 
 .sheet :global(.btn-outline.btn-error) {
-  background: #fff;
-  border-color: rgba(180, 35, 24, 0.35);
-  color: #b42318;
+  background: transparent;
+  border-color: rgba(255, 143, 122, 0.7);
+  color: #ff8f7a;
 }
 
 .sheet :global(.btn-outline.btn-error:hover) {
-  background: #fff5f5;
-  border-color: #b42318;
-  color: #b42318;
+  background: rgba(255, 143, 122, 0.1);
+  border-color: #ff8f7a;
+  color: #ffb4a6;
 }
 
 .sheet :global(.btn:disabled),
 .sheet :global(.btn:disabled:hover),
 .sheet :global(.btn[disabled]),
 .sheet :global(.btn[disabled]:hover) {
-  background: #e8e8ed;
+  background: #2b3139;
   border-color: transparent;
-  color: #86868b;
+  color: rgba(255, 255, 255, 0.38);
 }
 
 .sheet :global(.alert) {
@@ -437,24 +546,25 @@
   border: 0;
   border-radius: 16px;
   box-shadow: none;
-  background: #fff;
-  color: #1d1d1f;
+  background: #161a1e;
+  color: #ffffff;
 }
 
 .sheet :global(.alert-error) {
-  background: #fff5f5;
-  color: #b42318;
+  background: #2a1512;
+  color: #ffb4a6;
 }
 
 .sheet :global(.alert-success) {
-  background: #f2fbf5;
-  color: #1d1d1f;
+  background: #12261c;
+  color: #d9ffe8;
 }
 
 .sheet :global(.alert-info),
 .sheet :global(.alert-warning) {
-  background: #fff;
-  color: #1d1d1f;
+  background: #161a1e;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .sheet :global(.badge) {
@@ -462,36 +572,43 @@
   height: auto;
   padding: 2px 8px;
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .sheet :global(.badge-success) {
-  background: #e8f6ee;
+  background: #f0b90b;
   border-color: transparent;
-  color: #1d1d1f;
+  color: #0b0e11;
 }
 
 .sheet :global(.badge-warning) {
-  background: #f5f5f7;
+  background: #2b3139;
   border-color: transparent;
-  color: #6e6e73;
+  color: rgba(255, 255, 255, 0.66);
 }
 
 .sheet :global(.badge-outline) {
   background: transparent;
-  border-color: rgba(0, 0, 0, 0.12);
-  color: #6e6e73;
+  border-color: rgba(255, 255, 255, 0.2);
+  color: rgba(255, 255, 255, 0.66);
 }
 
 .sheet :global(.input) {
   border-radius: 12px;
-  border-color: rgba(0, 0, 0, 0.12);
-  background: #fff;
-  color: #1d1d1f;
+  border-color: rgba(255, 255, 255, 0.16);
+  background: #0b0e11;
+  color: #ffffff;
+}
+
+.sheet :global(.input:focus),
+.sheet :global(.input:focus-visible) {
+  outline: 2px solid #f0b90b;
+  border-color: #f0b90b;
+  box-shadow: none;
 }
 
 .sheet :global(.label-text) {
-  color: #6e6e73;
+  color: rgba(255, 255, 255, 0.66);
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -499,41 +616,61 @@
 }
 
 .sheet :global(.text-error) {
-  color: #b42318;
+  color: #ff8f7a;
 }
 
 .sheet :global(.sui-skeleton) {
-  --color-sui-skeleton-base: #e8e8ed;
-  --color-sui-skeleton-highlight: #f5f5f7;
-  background-color: #e8e8ed;
+  --color-sui-skeleton-base: #2b3139;
+  --color-sui-skeleton-highlight: #3a414b;
+  background-color: #2b3139;
 }
 
 .foot {
-  color: #6e6e73;
+  color: rgba(255, 255, 255, 0.66);
   font-size: 13px;
 }
 
 .foot :global(.btn) {
   border-radius: 980px;
-  background: #fff;
-  border-color: rgba(0, 0, 0, 0.08);
-  color: #1d1d1f;
+  background: #161a1e;
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
   box-shadow: none;
+}
+
+.foot :global(.btn-primary) {
+  background: #f0b90b;
+  border-color: #f0b90b;
+  color: #0b0e11;
 }
 
 .foot :global(.link),
 .foot :global(a) {
-  color: #6e6e73;
+  color: #f0b90b;
 }
 
 .foot :global(.link:hover),
 .foot :global(a:hover) {
-  color: #1d1d1f;
+  color: #f0b90b;
+}
+
+@media (max-width: 860px) {
+  .coverStage {
+    grid-template-columns: 1fr;
+  }
+
+  .coverCard {
+    max-width: 460px;
+  }
 }
 
 @media (max-width: 720px) {
   .sheet {
     padding: 28px 16px 88px;
+  }
+
+  .cover {
+    padding: 28px 16px 80px;
   }
 
   .ticket,

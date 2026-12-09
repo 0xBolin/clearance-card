@@ -471,43 +471,49 @@ export const ClearanceDemo = () => {
 
   if (!started) {
     return (
-      <div className={`${styles.sheet} ${styles.cover} product-root grow`}>
-        <div className={styles.masthead}>
-          <p className={styles.kicker}>ETHGlobal Agentic Markets</p>
-          <h1 className={styles.title}>Clearance Card</h1>
-          <p className={styles.lede}>
-            This is a spending card for an agent. A verified name can open a card with a spending cap, an expiry, and a
-            list of allowed payees. That name is a primary ENS name, such as <code>bolin.eth</code>, or a{" "}
-            <code>.ai</code> Agent ID. On Sepolia, a verified agent can also swap through Uniswap under the card. If a
-            payment is over the cap, off the list, or retried before it has a transaction hash, this page shows the
-            reason.
-          </p>
-        </div>
-        {!connectedAddress ? (
-          <div className="alert alert-info mb-6">
-            <span>
-              Connect a wallet to start. For the Sepolia demo, switch the wallet to <strong>Ethereum Sepolia</strong>{" "}
-              and connect the account whose primary name is <code>bolin.eth</code>. On the local Anvil chain, use
-              Connect Wallet → Burner Wallet, then the faucet if the account needs ETH.
-            </span>
+      <div className={`${styles.sheet} ${styles.cover} product-demo product-root grow`}>
+        <div className={styles.coverStage}>
+          <div className={styles.coverCopy}>
+            <div className={styles.masthead}>
+              <p className={styles.kicker}>ETHGlobal Agentic Markets</p>
+              <h1 className={styles.title}>Clearance Card</h1>
+              <p className={styles.lede}>
+                This is a spending card for an agent. A verified name can open a card with a spending cap, an expiry,
+                and a list of allowed payees. That name is a primary ENS name, such as <code>bolin.eth</code>, or a{" "}
+                <code>.ai</code> Agent ID. On Sepolia, a verified agent can also swap through Uniswap under the card. If
+                a payment is over the cap, off the list, or retried before it has a transaction hash, this page shows
+                the reason.
+              </p>
+            </div>
+            {!connectedAddress ? (
+              <div className="alert alert-info mb-6">
+                <span>
+                  Connect a wallet to start. For the Sepolia demo, switch the wallet to{" "}
+                  <strong>Ethereum Sepolia</strong> and connect the account whose primary name is <code>bolin.eth</code>
+                  . On the local Anvil chain, use Connect Wallet → Burner Wallet, then the faucet if the account needs
+                  ETH.
+                </span>
+              </div>
+            ) : null}
+            <button
+              type="button"
+              className="btn btn-primary w-fit"
+              onClick={() => {
+                setStarted(true);
+                window.scrollTo(0, 0);
+              }}
+            >
+              Start
+            </button>
           </div>
-        ) : null}
-        <button
-          type="button"
-          className="btn btn-primary w-fit"
-          onClick={() => {
-            setStarted(true);
-            window.scrollTo(0, 0);
-          }}
-        >
-          Start
-        </button>
+          <img className={styles.coverCard} src="/clearance-card-card.svg" alt="" />
+        </div>
       </div>
     );
   }
 
   return (
-    <div className={`${styles.sheet} ${styles.flow} product-root grow`}>
+    <div className={`${styles.sheet} ${styles.flow} product-demo product-root grow`}>
       {!connectedAddress ? (
         <div className="alert alert-info mb-6">
           <span>

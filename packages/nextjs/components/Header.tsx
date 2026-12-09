@@ -16,6 +16,7 @@ export const Header = () => {
   return (
     <header className={`${styles.bar} product-root`}>
       <Link href="/" className={styles.wordmark}>
+        <img src="/clearance-card-logo.svg" alt="" className={styles.logo} />
         Clearance Card
       </Link>
       <div className={styles.barEnd}>
