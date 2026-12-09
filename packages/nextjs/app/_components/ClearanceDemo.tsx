@@ -480,9 +480,10 @@ export const ClearanceDemo = () => {
               <h1 className={styles.title}>Clearance Card</h1>
               <p className={styles.lede}>
                 This is a spending card for an agent. A verified name can open a card with a spending cap, an expiry,
-                and a list of allowed payees. That name is a primary ENS name, such as <code>bolin.eth</code>, or a{" "}
-                <code>.ai</code> Agent ID. On Sepolia, a verified agent can also swap through Uniswap under the card. If
-                a payment is over the cap, off the list, or retried before it has a transaction hash, this page shows
+                and a list of allowed payees. On Sepolia, that name is a primary ENS name, such as{" "}
+                <code>bolin.eth</code>. A <code>.ai</code> Agent ID on BNB Chain is a live read only, and it does not by
+                itself open a verified card. On Sepolia, a verified agent can also swap through Uniswap under the card.
+                If a payment is over the cap, off the list, or retried before it has a transaction hash, this page shows
                 the reason.
               </p>
             </div>
