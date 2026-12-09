@@ -487,37 +487,47 @@ export const ClearanceDemo = () => {
         <div className={styles.coverStage}>
           <div className={styles.coverCopy}>
             <div className={styles.masthead}>
-              <p className={styles.kicker}>Identity-gated spending card</p>
+              <p className={styles.kicker}>Payment permission for one agent job</p>
               <h1 className={styles.title}>Clearance Card</h1>
               <p className={styles.lede}>
-                This is a spending card for an agent. A verified name can open a card with a spending cap, an expiry,
-                and a list of allowed payees. On Sepolia, that name is a primary ENS name, such as{" "}
-                <code>bolin.eth</code>. A <code>.ai</code> Agent ID on BNB Chain is a live read only, and it does not by
-                itself open a verified card. On Sepolia, a verified agent can also swap through Uniswap under the card.
-                If a payment is over the cap, off the list, or retried before it has a transaction hash, this page shows
-                the reason.
+                Clearance Card gives one job an agent does for you a payment permission that both sides can check. You
+                give your agent the job and a budget. The agent finds the seller, gets a quote, and pays through this
+                card. The card pays only if the amount is within the cap, the payee is allowed, and this settlement has
+                not been paid before.
               </p>
             </div>
-            {!connectedAddress ? (
-              <div className="alert alert-info mb-6">
-                <span>
-                  Connect a wallet to start. For the Sepolia demo, switch the wallet to{" "}
-                  <strong>Ethereum Sepolia</strong> and connect the account whose primary name is <code>bolin.eth</code>
-                  . On the local Anvil chain, use Connect Wallet → Burner Wallet, then the faucet if the account needs
-                  ETH.
-                </span>
+            <div className={`${styles.inset} text-sm space-y-3`}>
+              <div className="break-all">
+                Contract on Ethereum Sepolia:{" "}
+                <a className="link" href={`https://sepolia.etherscan.io/address/${SEPOLIA_CLEARANCE_CARD}`}>
+                  {SEPOLIA_CLEARANCE_CARD}
+                </a>
               </div>
-            ) : null}
-            <button
-              type="button"
-              className="btn btn-primary w-fit"
-              onClick={() => {
-                setStarted(true);
-                window.scrollTo(0, 0);
-              }}
-            >
-              Start
-            </button>
+              <div>
+                <div>
+                  Skill for your agent:{" "}
+                  <a className="link" href="/clearance-card-skill.md" download="clearance-card-skill.md">
+                    clearance-card-skill.md
+                  </a>
+                </div>
+                <p className={styles.muted}>
+                  Add this file to your agent&apos;s skills. It tells the agent how to pay for one job through the card.
+                </p>
+              </div>
+              <div>
+                <div>Example</div>
+                <button
+                  type="button"
+                  className="btn btn-primary w-fit"
+                  onClick={() => {
+                    setStarted(true);
+                    window.scrollTo(0, 0);
+                  }}
+                >
+                  See the six-step example
+                </button>
+              </div>
+            </div>
           </div>
           <Image
             src="/clearance-card-card.svg"
