@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#0B0E11"/>
+  <rect x="28" y="28" width="456" height="456" rx="108" fill="#0B0E11"/>
+  <!-- card -->
+  <rect x="68" y="156" width="376" height="232" rx="40" fill="#F0B90B"/>
+  <!-- chip, quieter -->
+  <rect x="108" y="206" width="78" height="58" rx="12" fill="#0B0E11"/>
+  <path d="M147 206v58" stroke="#F0B90B" stroke-width="3"/>
+  <path d="M108 235h78" stroke="#F0B90B" stroke-width="3"/>
+  <!-- three clearance arcs, balanced -->
+  <g fill="none" stroke="#0B0E11" stroke-width="14" stroke-linecap="round">
+    <path d="M292 214c20 20 20 64 0 84"/>
+    <path d="M330 190c34 32 34 100 0 132"/>
+    <path d="M368 166c48 44 48 136 0 180"/>
+  </g>
+</svg>
