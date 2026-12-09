@@ -420,7 +420,9 @@ export const ClearanceDemo = () => {
       }
       const amount = parseEther(payAmount || "0");
       const check = await readCheck("checkPay", [ctx.cardId, ctx.address, merchantAddress, amount, lock.settlementId]);
-      show("err", check.reason || "This payment was already used. The card will not charge it again.");
+      const reason = check.reason || "This payment was already used. The card will not charge it again.";
+      if (!check.allowed) setLock(current => ({ ...current, reason }));
+      show("err", reason);
       if (check.allowed) {
         await writeCard({
           functionName: "pay",
@@ -453,6 +455,15 @@ export const ClearanceDemo = () => {
     { title: "Refusals", result: policyReason ?? "" },
     { title: "Retry", result: retrySeen ? lock.reason || "No transaction hash yet" : "" },
   ];
+  const lockRefusal =
+    lock.reason &&
+    (lock.reason.startsWith("No transaction hash yet.") ||
+      lock.reason.startsWith("This payment is held.") ||
+      lock.reason.startsWith("This settlement id was already used") ||
+      lock.reason.startsWith("This payment was already used."))
+      ? lock.reason
+      : "";
+  const lastRefusal = policyReason || lockRefusal || "No refusal yet.";
   const goNext = () => {
     if (!stepDone[active]) return;
     const next = Math.min(active + 1, rail.length - 1);
@@ -577,6 +588,24 @@ export const ClearanceDemo = () => {
           </li>
         ))}
       </ol>
+
+      <div className={`${styles.inset} text-sm space-y-1`}>
+        {issuedCard ? (
+          <>
+            <div>Remaining cap: {formatEther(remaining)} ETH</div>
+            <div>Expiry: {formatExpiry(issuedCard.expiry)}</div>
+            <div className="break-all">
+              Allowed payees:{" "}
+              {issuedCard.allowlist.map(payee => (
+                <Address key={payee} address={payee} chain={targetNetwork} />
+              ))}
+            </div>
+            <div className="whitespace-pre-wrap break-words">Last refusal reason: {lastRefusal}</div>
+          </>
+        ) : (
+          <div>No card issued yet.</div>
+        )}
+      </div>
 
       {notice && notice.step === active && (
         <div
