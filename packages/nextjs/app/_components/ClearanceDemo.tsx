@@ -131,6 +131,7 @@ export const ClearanceDemo = () => {
   const [started, setStarted] = useState(false);
   const [paidSnapshot, setPaidSnapshot] = useState<{ hash: Hex; settlementId?: Hex } | null>(null);
   const [policyReason, setPolicyReason] = useState<string | null>(null);
+  const [lastRefusal, setLastRefusal] = useState("No refusal yet.");
   const [identityNote, setIdentityNote] = useState<string | null>(null);
   const [retrySeen, setRetrySeen] = useState(false);
   const [agentOutcome, setAgentOutcome] = useState<AgentOutcome | null>(null);
@@ -295,6 +296,7 @@ export const ClearanceDemo = () => {
     if (paymentLocked && lock.settlementId && settlementId !== lock.settlementId) {
       const text = "No transaction hash yet. A second payment stays blocked so the card is not charged twice.";
       setLock(current => ({ ...current, reason: text }));
+      setLastRefusal(text);
       show("err", text);
       return undefined;
     }
@@ -348,6 +350,7 @@ export const ClearanceDemo = () => {
       ]);
       const reason = check.reason || "Payment would exceed the card's spending cap";
       setPolicyReason(reason);
+      if (!check.allowed) setLastRefusal(reason);
       show("err", reason);
       if (check.allowed) {
         await writeCard({ functionName: "pay", args: [ctx.cardId, merchantAddress, overCapAmount, settlementId] });
@@ -362,6 +365,7 @@ export const ClearanceDemo = () => {
       const check = await readCheck("checkPay", [ctx.cardId, ctx.address, unlistedAddress, amount, settlementId]);
       const reason = check.reason || "This address is not on the card's payee list";
       setPolicyReason(reason);
+      if (!check.allowed) setLastRefusal(reason);
       show("err", reason);
       if (check.allowed) {
         await writeCard({ functionName: "pay", args: [ctx.cardId, unlistedAddress, amount, settlementId] });
@@ -375,6 +379,7 @@ export const ClearanceDemo = () => {
       if (paymentLocked) {
         const text = "No transaction hash yet. A second payment stays blocked so the card is not charged twice.";
         setLock(current => ({ ...current, reason: text }));
+        setLastRefusal(text);
         show("err", text);
         return;
       }
@@ -392,6 +397,7 @@ export const ClearanceDemo = () => {
     if (lock.status === "held" || lock.status === "pending" || !lock.hash) {
       const text = "No transaction hash yet. A second payment stays blocked so the card is not charged twice.";
       setLock(current => ({ ...current, reason: text }));
+      setLastRefusal(text);
       show("err", text);
       return;
     }
@@ -421,7 +427,10 @@ export const ClearanceDemo = () => {
       const amount = parseEther(payAmount || "0");
       const check = await readCheck("checkPay", [ctx.cardId, ctx.address, merchantAddress, amount, lock.settlementId]);
       const reason = check.reason || "This payment was already used. The card will not charge it again.";
-      if (!check.allowed) setLock(current => ({ ...current, reason }));
+      if (!check.allowed) {
+        setLock(current => ({ ...current, reason }));
+        setLastRefusal(reason);
+      }
       show("err", reason);
       if (check.allowed) {
         await writeCard({
@@ -455,15 +464,6 @@ export const ClearanceDemo = () => {
     { title: "Refusals", result: policyReason ?? "" },
     { title: "Retry", result: retrySeen ? lock.reason || "No transaction hash yet" : "" },
   ];
-  const lockRefusal =
-    lock.reason &&
-    (lock.reason.startsWith("No transaction hash yet.") ||
-      lock.reason.startsWith("This payment is held.") ||
-      lock.reason.startsWith("This settlement id was already used") ||
-      lock.reason.startsWith("This payment was already used."))
-      ? lock.reason
-      : "";
-  const lastRefusal = policyReason || lockRefusal || "No refusal yet.";
   const goNext = () => {
     if (!stepDone[active]) return;
     const next = Math.min(active + 1, rail.length - 1);
