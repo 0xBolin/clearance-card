@@ -1,0 +1,12 @@
+{
+  "$schema": "https://schemas.agentskills.io/discovery/0.2.0/schema.json",
+  "skills": [
+    {
+      "name": "clearance-card",
+      "type": "skill-md",
+      "description": "Use when a person gives an agent one job and a budget, and the payment for that job should go through a Clearance Card that the seller can check onchain.",
+      "url": "/clearance-card-skill.md",
+      "digest": "sha256:8c1d68885b010095dcafa95652dbd2b52f94cf2e9587f8eb9d0d039e6777192d"
+    }
+  ]
+}

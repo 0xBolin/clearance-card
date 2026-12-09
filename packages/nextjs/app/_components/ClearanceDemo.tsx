@@ -129,6 +129,7 @@ export const ClearanceDemo = () => {
   const [active, setActive] = useState(0);
   const [furthest, setFurthest] = useState(0);
   const [started, setStarted] = useState(false);
+  const [skillCopied, setSkillCopied] = useState(false);
   const [paidSnapshot, setPaidSnapshot] = useState<{ hash: Hex; settlementId?: Hex } | null>(null);
   const [policyReason, setPolicyReason] = useState<string | null>(null);
   const [lastRefusal, setLastRefusal] = useState("No refusal yet.");
@@ -504,14 +505,29 @@ export const ClearanceDemo = () => {
                 </a>
               </div>
               <div>
-                <div>
-                  Skill for your agent:{" "}
-                  <a className="link" href="/clearance-card-skill.md" download="clearance-card-skill.md">
-                    clearance-card-skill.md
-                  </a>
+                <div>Skill for your agent</div>
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <pre className="m-0 min-w-0 flex-1 overflow-x-auto">
+                    <code>npx skills add https://clearance-card.laubolin0816.workers.dev</code>
+                  </pre>
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-sm"
+                    onClick={() => {
+                      void navigator.clipboard
+                        .writeText("npx skills add https://clearance-card.laubolin0816.workers.dev")
+                        .then(() => {
+                          setSkillCopied(true);
+                          window.setTimeout(() => setSkillCopied(false), 2000);
+                        });
+                    }}
+                  >
+                    {skillCopied ? "Copied" : "Copy"}
+                  </button>
                 </div>
                 <p className={styles.muted}>
-                  Add this file to your agent&apos;s skills. It tells the agent how to pay for one job through the card.
+                  Paste this into Claude Code, Codex, Cursor, or another agent that can run a command. It installs the
+                  skill. It does not connect a wallet.
                 </p>
               </div>
               <div>
