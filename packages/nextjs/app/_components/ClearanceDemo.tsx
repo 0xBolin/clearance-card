@@ -476,7 +476,7 @@ export const ClearanceDemo = () => {
         <div className={styles.coverStage}>
           <div className={styles.coverCopy}>
             <div className={styles.masthead}>
-              <p className={styles.kicker}>ETHGlobal Agentic Markets</p>
+              <p className={styles.kicker}>Identity-gated spending card</p>
               <h1 className={styles.title}>Clearance Card</h1>
               <p className={styles.lede}>
                 This is a spending card for an agent. A verified name can open a card with a spending cap, an expiry,

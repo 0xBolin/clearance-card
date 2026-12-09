@@ -7,7 +7,7 @@ import { getMetadata } from "~~/utils/scaffold-eth/getMetadata";
 
 export const metadata = getMetadata({
   title: "Clearance Card",
-  description: "Identity-gated settlement card for ETHGlobal Agentic Markets",
+  description: "Identity-gated settlement card for an agent",
 });
 
 const ScaffoldEthApp = ({ children }: { children: React.ReactNode }) => {
