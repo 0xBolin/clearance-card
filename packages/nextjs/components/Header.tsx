@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { hardhat } from "viem/chains";
 import styles from "~~/app/_components/product.module.css";
@@ -16,7 +17,7 @@ export const Header = () => {
   return (
     <header className={`${styles.bar} product-root`}>
       <Link href="/" className={styles.wordmark}>
-        <img src="/clearance-card-logo.svg" alt="" className={styles.logo} />
+        <Image src="/clearance-card-logo.svg" alt="" width={32} height={32} unoptimized className={styles.logo} />
         Clearance Card
       </Link>
       <div className={styles.barEnd}>

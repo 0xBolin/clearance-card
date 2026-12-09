@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { Address } from "@scaffold-ui/components";
 import { type Address as AddressType, type Hex, formatEther, keccak256, parseEther, stringToHex } from "viem";
@@ -506,7 +507,14 @@ export const ClearanceDemo = () => {
               Start
             </button>
           </div>
-          <img className={styles.coverCard} src="/clearance-card-card.svg" alt="" />
+          <Image
+            src="/clearance-card-card.svg"
+            alt=""
+            width={760}
+            height={480}
+            unoptimized
+            className={styles.coverCard}
+          />
         </div>
       </div>
     );
